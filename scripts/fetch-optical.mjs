@@ -45,6 +45,26 @@ const SOURCES = [
     // one-point feature at 381 nm that puts a spurious bump in the spectrum of
     // small Pt particles, which are observed to rise smoothly toward the UV.
     // The DFT set from the same paper does not, so it is used here.
+    //
+    // Pt datasets compared at the pinned commit (BHMIE, water n = 1.333,
+    // monodisperse 3 nm and 5 nm spheres, n and k interpolated with PCHIP,
+    // Qext checked between 350 and 800 nm; checked 2026-11-14):
+    //
+    //   dataset      source range   local max 350–800   Qext(350) / Qext(800), 3 nm
+    //   Werner       18–2480 nm     yes, 382 nm         7.16e-2 / 8.07e-4
+    //   Werner-DFT   18–2480 nm     none, monotonic     7.25e-2 / 5.69e-3
+    //   Rakic-BB     248–12398 nm   none, monotonic     9.44e-2 / 9.80e-3
+    //   Rakic-LD     248–12398 nm   none, monotonic     9.51e-2 / 9.79e-3
+    //
+    // Rakić et al. 1998 (Appl. Opt. 37, 5271, doi:10.1364/AO.37.005271) fit
+    // Brendel-Bormann / Lorentz-Drude models to measured data and would be
+    // preferred, but the fit range ends at 5 eV, so its tables stop at 248 nm
+    // and cannot cover the 200–248 nm part of the grid. Splicing it onto
+    // Werner-DFT would leave a step at 248 nm (n 1.50 vs 1.20, k 1.68 vs 1.98),
+    // and evaluating the model above 5 eV would be extrapolation. Werner-DFT is
+    // kept because it is the only dataset here that covers the whole grid with
+    // no false peak. Both Rakić fits agree with it on the shape (smooth rise
+    // toward the UV), so that result does not depend on the dataset chosen.
     path: 'database/data/main/Pt/nk/Werner-DFT.yml',
     reference:
       'W. S. M. Werner, K. Glantschnig and C. Ambrosch-Draxl, Optical constants and inelastic electron-scattering data for 17 elemental metals, J. Phys. Chem. Ref. Data 38, 1013–1092 (2009) — DFT dataset',
