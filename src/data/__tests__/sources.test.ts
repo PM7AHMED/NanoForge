@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { CONSTANTS } from '../constants';
+import { DAMPING_A, DRUDE } from '../drude';
 import { EXPERIMENTS } from '../experiments';
+import { WATER } from '../medium';
 import { METALS } from '../metals';
 import { REAGENT_IDS, REAGENTS } from '../reagents';
 
@@ -36,6 +39,10 @@ describe('every value in the data files has a source', () => {
     ['METALS', METALS],
     ['REAGENTS', REAGENTS],
     ['EXPERIMENTS', EXPERIMENTS],
+    ['CONSTANTS', CONSTANTS],
+    ['WATER', WATER],
+    ['DRUDE', DRUDE],
+    ['DAMPING_A', DAMPING_A],
   ])('%s', (name, data) => {
     const missing: string[] = [];
     findUnsourced(data, name, missing);

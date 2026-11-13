@@ -1,0 +1,139 @@
+{
+  "metal": "Pt",
+  "reference": "W. S. M. Werner, K. Glantschnig and C. Ambrosch-Draxl, Optical constants and inelastic electron-scattering data for 17 elemental metals, J. Phys. Chem. Ref. Data 38, 1013–1092 (2009) — DFT dataset",
+  "doi": "10.1063/1.3243762",
+  "comment": "Theoretical density function theory (DFT) calculations.",
+  "sourceUrl": "https://raw.githubusercontent.com/polyanskiy/refractiveindex.info-database/e6d15e364f70de1cad8a96a20f75689f2fba8b21/database/data/main/Pt/nk/Werner-DFT.yml",
+  "fileUrl": "https://github.com/polyanskiy/refractiveindex.info-database/blob/e6d15e364f70de1cad8a96a20f75689f2fba8b21/database/data/main/Pt/nk/Werner-DFT.yml",
+  "commit": "e6d15e364f70de1cad8a96a20f75689f2fba8b21",
+  "downloadedAt": "2026-11-13",
+  "license": "CC0 1.0 (refractiveindex.info database is in the public domain)",
+  "units": {
+    "wl_nm": "nm",
+    "n": "1",
+    "k": "1"
+  },
+  "pointsInSource": 150,
+  "data": [
+    {
+      "wl_nm": 145.864,
+      "n": 1.7015,
+      "k": 1.4863
+    },
+    {
+      "wl_nm": 154.98,
+      "n": 1.7824,
+      "k": 1.3642
+    },
+    {
+      "wl_nm": 165.312,
+      "n": 1.7331,
+      "k": 1.3848
+    },
+    {
+      "wl_nm": 177.12,
+      "n": 1.7497,
+      "k": 1.2253
+    },
+    {
+      "wl_nm": 190.745,
+      "n": 1.5107,
+      "k": 1.2634
+    },
+    {
+      "wl_nm": 206.64,
+      "n": 1.3683,
+      "k": 1.4189
+    },
+    {
+      "wl_nm": 225.426,
+      "n": 1.2118,
+      "k": 1.6794
+    },
+    {
+      "wl_nm": 247.968,
+      "n": 1.1964,
+      "k": 1.981
+    },
+    {
+      "wl_nm": 261.019,
+      "n": 1.2161,
+      "k": 2.1684
+    },
+    {
+      "wl_nm": 275.52,
+      "n": 1.259,
+      "k": 2.3352
+    },
+    {
+      "wl_nm": 291.728,
+      "n": 1.2919,
+      "k": 2.5052
+    },
+    {
+      "wl_nm": 309.96,
+      "n": 1.3402,
+      "k": 2.7216
+    },
+    {
+      "wl_nm": 330.625,
+      "n": 1.4528,
+      "k": 2.9147
+    },
+    {
+      "wl_nm": 354.241,
+      "n": 1.5322,
+      "k": 3.0868
+    },
+    {
+      "wl_nm": 381.49,
+      "n": 1.5915,
+      "k": 3.2997
+    },
+    {
+      "wl_nm": 413.281,
+      "n": 1.6767,
+      "k": 3.5654
+    },
+    {
+      "wl_nm": 450.852,
+      "n": 1.8096,
+      "k": 3.8383
+    },
+    {
+      "wl_nm": 495.937,
+      "n": 1.8867,
+      "k": 4.1583
+    },
+    {
+      "wl_nm": 551.041,
+      "n": 2.0178,
+      "k": 4.6198
+    },
+    {
+      "wl_nm": 619.921,
+      "n": 2.279,
+      "k": 5.1563
+    },
+    {
+      "wl_nm": 708.481,
+      "n": 2.5818,
+      "k": 5.7772
+    },
+    {
+      "wl_nm": 826.561,
+      "n": 3.0929,
+      "k": 6.538
+    },
+    {
+      "wl_nm": 991.874,
+      "n": 3.8508,
+      "k": 7.4101
+    },
+    {
+      "wl_nm": 1239.842,
+      "n": 4.9157,
+      "k": 8.3099
+    }
+  ]
+}

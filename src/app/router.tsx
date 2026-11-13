@@ -21,6 +21,18 @@ export const router = createBrowserRouter(
         { path: 'tem', element: <TemPage /> },
         { path: 'compare', element: <ComparePage /> },
         { path: 'references', element: <ReferencesPage /> },
+        // Hidden check page for the Mie engine: development builds only, not in the navigation.
+        ...(import.meta.env.DEV
+          ? [
+              {
+                path: 'dev/mie',
+                lazy: async () => {
+                  const { MieDevPage } = await import('../features/dev/MieDevPage');
+                  return { Component: MieDevPage };
+                },
+              },
+            ]
+          : []),
         { path: '*', element: <NotFoundPage /> },
       ],
     },
