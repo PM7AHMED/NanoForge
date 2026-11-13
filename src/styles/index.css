@@ -1,0 +1,119 @@
+@import './tokens.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    color-scheme: dark;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply min-h-screen bg-bg font-sans text-ink antialiased;
+    line-height: 1.7;
+    /* Quiet "lab at night" backdrop: two soft light pools over deep navy. */
+    background-image:
+      radial-gradient(60rem 32rem at 85% -10%, rgb(var(--nf-info) / 0.1), transparent 60%),
+      radial-gradient(48rem 28rem at 0% 110%, rgb(var(--nf-au) / 0.06), transparent 60%);
+    background-attachment: fixed;
+  }
+
+  h1,
+  h2,
+  h3 {
+    line-height: 1.35;
+    text-wrap: balance;
+  }
+
+  :focus-visible {
+    outline: 2px solid rgb(var(--nf-accent));
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: rgb(var(--nf-accent) / 0.3);
+  }
+}
+
+@layer components {
+  /*
+   * Equations, units and chemical formulas inside Arabic text:
+   * always left-to-right and isolated from the surrounding bidi run.
+   */
+  .ltr-isolate {
+    direction: ltr;
+    unicode-bidi: isolate;
+    /* Stays inline (so "(" never separates from it) and never breaks inside. */
+    white-space: nowrap;
+  }
+
+  /* Horizontal scroller without a visible scrollbar (mobile navigation). */
+  .nf-scroll-quiet {
+    scrollbar-width: none;
+  }
+  .nf-scroll-quiet::-webkit-scrollbar {
+    display: none;
+  }
+
+  .nf-num {
+    @apply font-mono;
+    font-variant-numeric: tabular-nums lining-nums;
+    font-feature-settings: 'zero' 0;
+  }
+
+  /* Range input used by ParamSlider. --nf-fill is the filled fraction (0% to 100%). */
+  .nf-range {
+    @apply h-5 w-full cursor-pointer appearance-none bg-transparent;
+  }
+  .nf-range:disabled {
+    @apply cursor-not-allowed opacity-50;
+  }
+  .nf-range::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 999px;
+    background: linear-gradient(
+      to right,
+      rgb(var(--nf-accent)) 0 var(--nf-fill, 0%),
+      rgb(255 255 255 / 0.14) var(--nf-fill, 0%) 100%
+    );
+  }
+  .nf-range::-moz-range-track {
+    height: 4px;
+    border-radius: 999px;
+    background: rgb(255 255 255 / 0.14);
+  }
+  .nf-range::-moz-range-progress {
+    height: 4px;
+    border-radius: 999px;
+    background: rgb(var(--nf-accent));
+  }
+  .nf-range::-webkit-slider-thumb {
+    appearance: none;
+    width: 16px;
+    height: 16px;
+    margin-top: -6px;
+    border-radius: 999px;
+    background: rgb(var(--nf-accent));
+    border: 2px solid rgb(var(--nf-bg));
+    box-shadow: 0 0 0 1px rgb(var(--nf-accent) / 0.5);
+  }
+  .nf-range::-moz-range-thumb {
+    width: 12px;
+    height: 12px;
+    border-radius: 999px;
+    background: rgb(var(--nf-accent));
+    border: 2px solid rgb(var(--nf-bg));
+    box-shadow: 0 0 0 1px rgb(var(--nf-accent) / 0.5);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

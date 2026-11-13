@@ -1,0 +1,37 @@
+import { createBrowserRouter } from 'react-router-dom';
+import { ComparePage } from '../features/compare/ComparePage';
+import { DesignerPage } from '../features/designer/DesignerPage';
+import { HomePage } from '../features/home/HomePage';
+import { ReactorPage } from '../features/reactor/ReactorPage';
+import { ReferencesPage } from '../features/references/ReferencesPage';
+import { TemPage } from '../features/tem/TemPage';
+import { UvVisPage } from '../features/uvvis/UvVisPage';
+import { AppShell } from './AppShell';
+import { NotFoundPage } from './NotFoundPage';
+export const router = createBrowserRouter(
+  [
+    {
+      path: '/',
+      element: <AppShell />,
+      children: [
+        { index: true, element: <HomePage /> },
+        { path: 'designer', element: <DesignerPage /> },
+        { path: 'reactor', element: <ReactorPage /> },
+        { path: 'uvvis', element: <UvVisPage /> },
+        { path: 'tem', element: <TemPage /> },
+        { path: 'compare', element: <ComparePage /> },
+        { path: 'references', element: <ReferencesPage /> },
+        { path: '*', element: <NotFoundPage /> },
+      ],
+    },
+  ],
+  {
+    future: {
+      v7_relativeSplatPath: true,
+      v7_fetcherPersist: true,
+      v7_normalizeFormMethod: true,
+      v7_partialHydration: true,
+      v7_skipActionErrorRevalidation: true,
+    },
+  },
+);

@@ -1,0 +1,52 @@
+/*
+ * NanoForge design tokens.
+ * Colours that need Tailwind opacity modifiers are stored as "R G B" triplets
+ * and consumed as rgb(var(--token) / alpha). See tailwind.config.ts.
+ */
+:root {
+  /* Surfaces */
+  --nf-bg: 11 18 32; /* #0B1220 deep navy */
+  --nf-bg-raised: 17 26 46; /* #111A2E */
+  --nf-glass: rgb(255 255 255 / 0.045);
+  --nf-glass-strong: rgb(255 255 255 / 0.08);
+  --nf-line: rgb(255 255 255 / 0.1); /* 1px border, 10% white */
+
+  /* Text */
+  --nf-ink: 232 238 247; /* #E8EEF7 */
+  --nf-ink-muted: 159 173 194; /* #9FADC2 */
+  --nf-ink-faint: 107 122 146; /* #6B7A92 */
+
+  /* Metal accents */
+  --nf-ag: 201 214 227; /* #C9D6E3 */
+  --nf-au: 212 165 55; /* #D4A537 */
+  --nf-pt: 142 154 166; /* #8E9AA6 */
+
+  /* Current accent: overridden by [data-metal] on any subtree */
+  --nf-accent: 122 184 255; /* #7AB8FF neutral lab blue */
+
+  /* Status */
+  --nf-info: 122 184 255; /* #7AB8FF */
+  --nf-warn: 240 180 74; /* #F0B44A */
+  --nf-danger: 240 112 104; /* #F07068 */
+  --nf-ok: 94 201 154; /* #5EC99A */
+
+  /* Shape and depth */
+  --nf-radius-panel: 16px;
+  --nf-radius-control: 10px;
+  --nf-blur: 14px;
+  --nf-shadow-panel: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 12px 32px -16px rgb(0 0 0 / 0.6);
+
+  /* Type */
+  --nf-font-sans: 'IBM Plex Sans Arabic', 'Segoe UI', Tahoma, system-ui, sans-serif;
+  --nf-font-mono: 'JetBrains Mono', 'Cascadia Mono', Consolas, ui-monospace, monospace;
+}
+
+[data-metal='Ag'] {
+  --nf-accent: var(--nf-ag);
+}
+[data-metal='Au'] {
+  --nf-accent: var(--nf-au);
+}
+[data-metal='Pt'] {
+  --nf-accent: var(--nf-pt);
+}

@@ -1,0 +1,66 @@
+import { describe, expect, it } from 'vitest';
+import { EXPERIMENTS } from '../experiments';
+import { METALS } from '../metals';
+import { REAGENT_IDS, REAGENTS } from '../reagents';
+
+/**
+ * CLAUDE.md rule 2: no invented numbers.
+ * Walks a data tree and reports every object that holds a value (a number,
+ * or a `value` field of any kind) without a non-empty `source` and a boolean
+ * `isApproximate` sitting right next to it.
+ */
+function findUnsourced(node: unknown, path: string, out: string[]): void {
+  if (Array.isArray(node)) {
+    node.forEach((item, i) => findUnsourced(item, `${path}[${i}]`, out));
+    return;
+  }
+  if (node === null || typeof node !== 'object') return;
+
+  const record = node as Record<string, unknown>;
+  const holdsValue =
+    'value' in record || Object.values(record).some((v) => typeof v === 'number');
+
+  if (holdsValue) {
+    const hasSource = typeof record.source === 'string' && record.source.trim().length > 0;
+    const hasFlag = typeof record.isApproximate === 'boolean';
+    if (!hasSource || !hasFlag) out.push(path);
+  }
+
+  for (const [key, child] of Object.entries(record)) {
+    findUnsourced(child, `${path}.${key}`, out);
+  }
+}
+
+describe('every value in the data files has a source', () => {
+  it.each([
+    ['METALS', METALS],
+    ['REAGENTS', REAGENTS],
+    ['EXPERIMENTS', EXPERIMENTS],
+  ])('%s', (name, data) => {
+    const missing: string[] = [];
+    findUnsourced(data, name, missing);
+    expect(missing).toEqual([]);
+  });
+
+  it('detects a missing source (the check itself works)', () => {
+    const missing: string[] = [];
+    findUnsourced({ a: { value: 1, source: '', isApproximate: false }, b: { n: 2 } }, 'x', missing);
+    expect(missing).toEqual(['x.a', 'x.b']);
+  });
+
+  it('every reagent has a molar mass and an Arabic hazard text with a source', () => {
+    for (const id of REAGENT_IDS) {
+      const reagent = REAGENTS[id];
+      expect(reagent.molarMass.value).toBeGreaterThan(0);
+      expect(reagent.hazard.value.length).toBeGreaterThan(0);
+      expect(reagent.hazard.source.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('every experiment names the source of its protocol', () => {
+    for (const exp of Object.values(EXPERIMENTS)) {
+      expect(exp.source.length).toBeGreaterThan(0);
+      expect(typeof exp.isApproximate).toBe('boolean');
+    }
+  });
+});
