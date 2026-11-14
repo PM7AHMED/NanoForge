@@ -26,7 +26,7 @@ export function AppShell() {
         انتقل إلى المحتوى
       </a>
 
-      <header className="sticky top-0 z-40 border-b border-line bg-bg/80 backdrop-blur-glass">
+      <header className="sticky top-0 z-40 border-b border-line bg-bg/80 backdrop-blur-glass print:hidden">
         <div className="mx-auto flex w-full max-w-6xl flex-col gap-x-6 gap-y-1 px-4 py-2.5 sm:px-6 md:flex-row md:items-center md:justify-between">
           <Brand />
           <nav aria-label="أقسام المختبر" className="nf-scroll-quiet -mx-4 overflow-x-auto px-4 md:mx-0 md:px-0">
@@ -54,7 +54,7 @@ export function AppShell() {
         </div>
       </header>
 
-      <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6 sm:py-12">
+      <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6 sm:py-12 print:max-w-none print:p-0">
         <Outlet />
       </main>
 

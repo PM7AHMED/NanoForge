@@ -280,6 +280,7 @@ export const EXPERIMENTS: Record<ExperimentId, Experiment> = {
       source: SRC_TURKEVICH_FRENS,
       isApproximate: false,
     },
+    stirring: { value: 'magnetic', source: SRC_TURKEVICH_FRENS, isApproximate: false },
     dilution: {
       sampleVolume: { value: mL(1), unit: 'L', source: SRC_SESSION, isApproximate: false },
       diluentVolume: { value: mL(4), unit: 'L', source: SRC_SESSION, isApproximate: false },
@@ -395,6 +396,7 @@ export const EXPERIMENTS: Record<ExperimentId, Experiment> = {
       source: SRC_PT_TEACHING,
       isApproximate: true,
     },
+    stirring: { value: 'magnetic', source: SRC_PT_TEACHING, isApproximate: true },
     dilution: {
       sampleVolume: { value: mL(1), unit: 'L', source: SRC_SESSION, isApproximate: false },
       diluentVolume: { value: mL(4), unit: 'L', source: SRC_SESSION, isApproximate: false },
@@ -406,6 +408,21 @@ export const EXPERIMENTS: Record<ExperimentId, Experiment> = {
       lambdaMax: { value: null, unit: 'nm', source: SRC_PT_TEACHING, isApproximate: true },
     },
   },
+};
+
+/**
+ * Volume of each stock solution prepared before the synthesis, L. The mass
+ * to weigh is m = C × V_stock × M. One value for every stock solution.
+ */
+export const STOCK_VOLUME: Param = {
+  default: mL(100),
+  min: mL(10),
+  max: mL(500),
+  step: mL(10),
+  unit: 'L',
+  displayUnit: 'mL',
+  source: SRC_SESSION,
+  isApproximate: false,
 };
 
 export const EXPERIMENT_IDS: readonly ExperimentId[] = ['ag-nabh4', 'au-turkevich', 'pt-nabh4'];

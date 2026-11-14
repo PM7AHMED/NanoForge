@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { CIE_1931_2DEG, CIE_D65, CIELAB, SRGB } from '../color';
 import { CONSTANTS } from '../constants';
 import { DAMPING_A, DRUDE } from '../drude';
-import { EXPERIMENTS } from '../experiments';
+import { EXPERIMENTS, STOCK_VOLUME } from '../experiments';
 import { WATER } from '../medium';
 import { METALS } from '../metals';
 import { REAGENT_IDS, REAGENTS } from '../reagents';
+import { PPE, WASTE } from '../safety';
 import {
   AG_MODEL,
   AGGREGATE_BANDS,
@@ -13,6 +14,7 @@ import {
   COLLOID_STABILITY,
   ELECTRON_BALANCE,
   PRECURSOR_BANDS,
+  PREVIEW,
   PT_MODEL,
   SIMULATION,
   VIEWS,
@@ -64,6 +66,10 @@ describe('every value in the data files has a source', () => {
     ['COLLOID_STABILITY', COLLOID_STABILITY],
     ['SIMULATION', SIMULATION],
     ['VIEWS', VIEWS],
+    ['PREVIEW', PREVIEW],
+    ['STOCK_VOLUME', STOCK_VOLUME],
+    ['PPE', PPE],
+    ['WASTE', WASTE],
     ['SRGB', SRGB],
     ['CIELAB', CIELAB],
     ['CIE_1931_2DEG', { value: 'table', source: CIE_1931_2DEG.source, isApproximate: CIE_1931_2DEG.isApproximate }],

@@ -59,10 +59,11 @@ describe('spectrumToSRGB', () => {
     const band = (lo: number, hi: number) =>
       Float64Array.from(WAVELENGTHS_NM, (wl) => (wl >= lo && wl <= hi ? 2 : 0));
     const yellow = spectrumToSRGB(band(400, 480), 1);
-    expect(yellow.hsl.h).toBeGreaterThan(40);
-    expect(yellow.hsl.h).toBeLessThan(70);
+    // CIELAB hue ranges converted from HSL 40°–70° and 290°–15° (boundary colours at S = 100 %, L = 50 %).
+    expect(yellow.lab.h).toBeGreaterThan(75);
+    expect(yellow.lab.h).toBeLessThan(113);
     const red = spectrumToSRGB(band(500, 560), 1);
-    expect(red.hsl.h > 290 || red.hsl.h < 15).toBe(true);
+    expect(red.lab.h > 322 || red.lab.h < 45).toBe(true);
   });
 
   it('rejects arrays that are not on the 200–900 nm grid', () => {

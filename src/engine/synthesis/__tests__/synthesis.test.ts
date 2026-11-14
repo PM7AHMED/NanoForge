@@ -53,7 +53,12 @@ function peakAt(s: SimulationResult, t: number) {
   return { spec, peak: p, fwhm: p ? peakFwhm(spec.wl, spec.absorbance, p.index) : null };
 }
 
-/** True when hue h (degrees) lies on the arc from `from` to `to`, going up through 360. */
+/**
+ * True when hue h (degrees) lies on the arc from `from` to `to`, going up through 360.
+ * Colour tests use the CIELAB hue h°ab. The ranges were converted from earlier HSL
+ * ranges by taking the CIELAB hue of each boundary's fully saturated sRGB colour
+ * (S = 100 %, L = 50 %): HSL 15° → 45°, 40° → 75°, 70° → 113°, 290° → 322°, 330° → 3°.
+ */
 const onArc = (h: number, from: number, to: number) => (from <= to ? h >= from && h <= to : h >= from || h <= to);
 
 // ---------------------------------------------------------------------------
@@ -145,14 +150,13 @@ describe('Ag (NaBH₄ + MSA)', () => {
     expect(AG_MODEL.dampingA.value).toBeLessThanOrEqual(3);
   });
 
-  it('vial colour is yellow (HSL hue 40°–70°); the flask is darker', () => {
+  it('vial colour is yellow (CIELAB hue 75°–113°); the flask is darker', () => {
     const s = sim('ag-nabh4');
     const vial = getColorAt(s, 30 * MIN, vialView(s));
     const flask = getColorAt(s, 30 * MIN, flaskView());
-    expect(vial.hsl.h).toBeGreaterThanOrEqual(40);
-    expect(vial.hsl.h).toBeLessThanOrEqual(70);
+    expect(vial.lab.h).toBeGreaterThanOrEqual(75);
+    expect(vial.lab.h).toBeLessThanOrEqual(113);
     expect(flask.lab.L).toBeLessThan(vial.lab.L);
-    expect(flask.hsl.l).toBeLessThan(vial.hsl.l);
   });
 
   it('NaBH₄ added over 0.2 min: status precipitated, with the pH message', () => {
@@ -235,13 +239,13 @@ describe('Au (Turkevich–Frens)', () => {
     expect(auSigmaFinal(1)).toBeLessThan(1.35);
   });
 
-  it('default at 15 min: λmax 517–523 nm and the colour is red (HSL hue 330°–15°)', () => {
+  it('default at 15 min: λmax 517–523 nm and the colour is red (CIELAB hue 3°–45°)', () => {
     const s = sim('au-turkevich');
     const { peak } = peakAt(s, 15 * MIN);
     expect(peak!.wl).toBeGreaterThanOrEqual(517);
     expect(peak!.wl).toBeLessThanOrEqual(523);
-    expect(onArc(getColorAt(s, 15 * MIN, vialView(s)).hsl.h, 330, 15)).toBe(true);
-    expect(onArc(getColorAt(s, 15 * MIN, flaskView()).hsl.h, 330, 15)).toBe(true);
+    expect(onArc(getColorAt(s, 15 * MIN, vialView(s)).lab.h, 3, 45)).toBe(true);
+    expect(onArc(getColorAt(s, 15 * MIN, flaskView()).lab.h, 3, 45)).toBe(true);
   });
 
   it('τ follows Arrhenius (Ea = 80 kJ/mol); below 70 °C it warns "التفاعل بطيء جداً"', () => {

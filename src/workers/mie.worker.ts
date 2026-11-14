@@ -5,7 +5,9 @@ import { spectrum, type Spectrum, type SpectrumInput } from '../engine/mie';
 import {
   getColorAt,
   getSpectrumAt,
+  previewOutcome,
   simulate,
+  type OutcomePreview,
   type SimEvent,
   type SimParams,
   type SimulationResult,
@@ -31,6 +33,10 @@ const api = {
   },
   getColorAt(sim: SimulationResult, t: number, view: ViewOptions): SrgbColor {
     return getColorAt(sim, t, view);
+  },
+  /** Headless run summarised for the designer's outcome preview and protocol. */
+  previewOutcome(params: SimParams): OutcomePreview {
+    return previewOutcome(params);
   },
 };
 

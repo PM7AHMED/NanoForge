@@ -30,8 +30,8 @@ export interface QuantityRange {
   isApproximate: boolean;
 }
 
-export type InternalUnit = 'mol/L' | 'L' | 'K' | 's';
-export type DisplayUnit = 'mM' | 'M' | 'mL' | '°C' | 'min' | 's';
+export type InternalUnit = 'mol/L' | 'L' | 'K' | 's' | 'mol';
+export type DisplayUnit = 'mM' | 'M' | 'mL' | '°C' | 'min' | 's' | 'µmol';
 
 /**
  * An adjustable experiment parameter, stored in internal units.

@@ -251,6 +251,14 @@ export const SIMULATION = {
   integrationStep: q(1, 's', SRC_CHOICE, false),
 };
 
+/** Sampling of the outcome preview (src/engine/synthesis/preview.ts). */
+export const PREVIEW = {
+  /** Reduced fractions X at which the flask colour is sampled to show how it changes. */
+  progressFractions: { value: [0.25, 0.5, 0.75, 0.99], unit: '1', source: SRC_CHOICE, isApproximate: false },
+  /** Window searched for the plasmon peak, nm (above the precursor bands at 262 and 313 nm). */
+  peakSearchMin: q(350, 'nm', SRC_CHOICE, false),
+};
+
 export const VIEWS = {
   /** Flask: undiluted colloid seen through about 3 cm of liquid. */
   flaskPath: q(3, 'cm', SRC_SPEC),
@@ -276,7 +284,10 @@ export type WarningCode =
   | 'au-ratio-outside-frens'
   | 'pt-low-citrate'
   | 'nabh4-insufficient'
-  | 'nacl-aggregation';
+  | 'nacl-aggregation'
+  | 'ag-size-at-limit'
+  | 'pt-size-at-limit'
+  | 'temperature-not-modelled';
 
 export const WARNINGS_AR: Record<WarningCode, string> = {
   'ag-fast-addition': 'ارتفاع مفاجئ في pH يُرسّب المعدن',
@@ -287,4 +298,10 @@ export const WARNINGS_AR: Record<WarningCode, string> = {
   'pt-low-citrate': 'كمية السترات أقل من اللازم لتثبيت جسيمات البلاتين، فتتكتّل ثم يتكوّن راسب أسود.',
   'nabh4-insufficient': 'كمية بوروهيدريد الصوديوم (NaBH₄) لا تكفي لاختزال كل أيونات المعدن، فيبقى الاختزال ناقصاً.',
   'nacl-aggregation': 'تركيز كلوريد الصوديوم (NaCl) أعلى من حدّ الاستقرار، فتتكتّل الجسيمات ثم تترسّب.',
+  'ag-size-at-limit':
+    'نسبة MSA إلى الفضة بعيدة عن نقطة المعايرة، فبلغ الحجم المحسوب حدّ النموذج (6–25 nm) وثُبّت عنده؛ النتيجة خارج نطاق المعايرة.',
+  'pt-size-at-limit':
+    'نسبة NaBH₄ إلى البلاتين منخفضة جداً، فبلغ الحجم المحسوب الحدّ الأعلى للنموذج (5 nm) وثُبّت عنده؛ النتيجة خارج نطاق المعايرة.',
+  'temperature-not-modelled':
+    'النموذج لا يربط حركية هذه التجربة بدرجة الحرارة، فالنتيجة هي نفسها عند أي درجة حرارة؛ القيمة المختارة خارج نطاق المعايرة.',
 };

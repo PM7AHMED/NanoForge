@@ -93,6 +93,10 @@ export function makePlan(params: SimParams): Plan {
   const metalMolPerL = molMetal / totalVolumeL;
   const water = WATER.refractiveIndex.value;
   const warnings: SimWarning[] = [];
+  // Ag and Pt kinetics do not depend on temperature in the model (docs/model.md §8).
+  if (exp.id !== 'au-turkevich' && Math.abs(params.temperatureK - exp.temperature.default) > 0.5) {
+    warnings.push(warn('temperature-not-modelled'));
+  }
 
   /** Electron ratio and the NaBH₄-limited cap on X. */
   const borohydride = (metal: MetalId) => {
@@ -125,13 +129,16 @@ export function makePlan(params: SimParams): Plan {
         chemAggregationTarget = 1;
         warnings.push(warn('ag-fast-addition'));
       }
+      const dFinal = agFinalDiameter(msaToAg);
+      const atLimit = dFinal <= AG_MODEL.dMin.value || dFinal >= AG_MODEL.dMax.value;
+      if (atLimit && chemAggregationTarget === 0) warnings.push(warn('ag-size-at-limit'));
       return {
         metal: 'Ag',
         totalVolumeL,
         metalMolPerL,
         tau: AG_MODEL.tau.value,
         cap: b.cap,
-        dFinal: agFinalDiameter(msaToAg),
+        dFinal,
         sigma0: AG_MODEL.sigma0.value,
         sigmaFinal: AG_MODEL.sigmaFinal.value,
         tauRipen: AG_MODEL.tauRipen.value,
@@ -191,13 +198,15 @@ export function makePlan(params: SimParams): Plan {
         chemAggregationTarget = 1;
         warnings.push(warn('pt-low-citrate'));
       }
+      const dFinal = ptFinalDiameter(nabh4ToPt);
+      if (dFinal >= PT_MODEL.dMax.value && chemAggregationTarget === 0) warnings.push(warn('pt-size-at-limit'));
       return {
         metal: 'Pt',
         totalVolumeL,
         metalMolPerL,
         tau: PT_MODEL.tau.value,
         cap: b.cap,
-        dFinal: ptFinalDiameter(nabh4ToPt),
+        dFinal,
         sigma0: PT_MODEL.sigmaFinal.value,
         sigmaFinal: PT_MODEL.sigmaFinal.value,
         tauRipen: Infinity,

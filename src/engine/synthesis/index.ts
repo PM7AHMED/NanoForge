@@ -12,6 +12,7 @@ export {
   type ViewOptions,
 } from './observe';
 export { defaultSimParams, dilutionFactorOf } from './setup';
+export { previewOutcome, type OutcomePreview, type OutcomeSample } from './preview';
 export {
   agFinalDiameter,
   auAnchors,

@@ -10,6 +10,8 @@ export function toDisplay(value: number, unit: DisplayUnit): number {
     case 'mM':
     case 'mL':
       return value * 1e3;
+    case 'µmol':
+      return value * 1e6;
     case 'M':
     case 's':
       return value;
@@ -25,6 +27,8 @@ export function fromDisplay(value: number, unit: DisplayUnit): number {
     case 'mM':
     case 'mL':
       return value / 1e3;
+    case 'µmol':
+      return value / 1e6;
     case 'M':
     case 's':
       return value;
@@ -35,14 +39,20 @@ export function fromDisplay(value: number, unit: DisplayUnit): number {
   }
 }
 
+/** Converts a difference or step (not an absolute value): °C steps equal K steps. */
+export function toDisplayDelta(delta: number, unit: DisplayUnit): number {
+  return unit === '°C' ? delta : toDisplay(delta, unit);
+}
+
 /**
  * Formats a number with Western digits (0-9) regardless of the page locale,
  * without grouping separators and without floating-point noise.
  */
-export function formatNumber(value: number, maxFractionDigits = 3): string {
+export function formatNumber(value: number, maxFractionDigits = 3, minFractionDigits = 0): string {
   if (!Number.isFinite(value)) return '—';
   return new Intl.NumberFormat('en-US', {
     maximumFractionDigits: maxFractionDigits,
+    minimumFractionDigits: Math.min(minFractionDigits, maxFractionDigits),
     useGrouping: false,
   }).format(value);
 }
