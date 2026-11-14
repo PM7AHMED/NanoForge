@@ -1,19 +1,26 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Button } from '../../components/ui';
 import { EXPERIMENTS } from '../../data/experiments';
 import { cx } from '../../lib/cx';
+import { toDisplay } from '../../lib/units';
 import { designToSimParams } from '../../store/design';
 import { useLabStore } from '../../store/labStore';
+import { useSimClock } from '../../store/simClock';
 import { ExperimentSwitch } from '../designer/ParamsSidebar';
+import { AliquotMenu } from './AliquotMenu';
 import { ControlPanel } from './ControlPanel';
-import { DebugLiquidPanel } from './DebugLiquidPanel';
 import { Fallback2D } from './Fallback2D';
-import { liquidOpacity, reactorSetup, type Speed } from './reactorSetup';
-import { ReadingsPanel, type Readings } from './ReadingsPanel';
+import { reactorSetup } from './reactorSetup';
+import { ReadingsPanel } from './ReadingsPanel';
 import { detectRenderSupport, type RenderSupport } from './renderSupport';
+import { additionOf, dropTimes, fmtClock, heatingDuration, rackSlots, temperatureAt } from './runModel';
+import { SaltDialog } from './SaltDialog';
 import { measureSafeArea } from './safeArea';
+import type { RackVial } from './scene/Apparatus';
 import type { CameraCommand, CameraView, SafeArea } from './scene/layout';
 import { Timeline } from './Timeline';
+import { useReactorRun } from './useReactorRun';
 
 const ReactorCanvas = lazy(() => import('./scene/ReactorCanvas'));
 
@@ -24,9 +31,6 @@ const MOBILE_VIEWS: { id: MobileView; label: string }[] = [
   { id: 'control', label: 'التحكم' },
   { id: 'readings', label: 'القراءات' },
 ];
-
-/** The solution before any reduction: clear (shown until the engine drives the colour). */
-const CLEAR_SOLUTION = { hex: '#eef3f6', absorbance: 0 };
 
 export function ReactorPage() {
   const experimentId = useLabStore((s) => s.experimentId);
@@ -42,12 +46,33 @@ export function ReactorPage() {
   const setup = useMemo(() => reactorSetup(params), [params]);
 
   const [support, setSupport] = useState<RenderSupport>(() => detectRenderSupport());
-  const [running, setRunning] = useState(false);
-  const [speed, setSpeed] = useState<Speed>(1);
   const [camera, setCamera] = useState<CameraCommand | null>(null);
-  const [liquidHex, setLiquidHex] = useState(CLEAR_SOLUTION.hex);
-  const [absorbance, setAbsorbance] = useState(CLEAR_SOLUTION.absorbance);
   const [view, setView] = useState<MobileView>('scene');
+  const [laser, setLaser] = useState(false);
+  const [saltOpen, setSaltOpen] = useState(false);
+  const [selected, setSelected] = useState<string | null>(null);
+  const navigate = useNavigate();
+
+  const run = useReactorRun(params, setup);
+  const running = useSimClock((s) => s.running);
+  const heatingS = heatingDuration(setup);
+  const heatingTempC = useSimClock((s) => (s.simTime < 0 ? Math.round(toDisplay(temperatureAt(setup, s.simTime), '°C')) : null));
+  const addition = useMemo(() => additionOf(setup, params), [setup, params]);
+  const drops = useMemo(() => dropTimes(addition), [addition]);
+  const vials: RackVial[] = useMemo(
+    () => run.aliquots.map((a) => ({ id: a.id, hex: a.vialHex, label: fmtClock(a.t) })),
+    [run.aliquots],
+  );
+  const slots = rackSlots(setup, vials.length);
+  const selectedAliquot = run.aliquots.find((a) => a.id === selected) ?? null;
+  const inspect = (kind: 'uvvis' | 'tem') => {
+    if (!run.run || !selectedAliquot) return;
+    const q = new URLSearchParams({ run: run.run.id, aliquot: selectedAliquot.id });
+    navigate(`/${kind}?${q.toString()}`);
+  };
+  const menu = selectedAliquot ? (
+    <AliquotMenu aliquot={selectedAliquot} onInspect={inspect} onClose={() => setSelected(null)} />
+  ) : null;
 
   // The stage area not covered by the panels or the timeline, kept current on resize and panel collapse.
   const stageRef = useRef<HTMLDivElement>(null);
@@ -68,20 +93,7 @@ export function ReactorPage() {
     return () => ro.disconnect();
   }, [view, support.mode]);
 
-  const opacity = liquidOpacity(absorbance);
-  const volumeL = setup.initialVolumeL;
   const goTo = (v: CameraView) => setCamera((c) => ({ view: v, nonce: (c?.nonce ?? 0) + 1 }));
-
-  // Static readings at t = 0 until the run is wired to the engine.
-  const readings: Readings = {
-    t: 0,
-    temperatureK: setup.temperatureK,
-    X: 0,
-    dMedian: null,
-    sigmaG: null,
-    statusAr: 'لم يبدأ التفاعل',
-    hex: liquidHex,
-  };
 
   const is3d = support.mode === '3d';
   return (
@@ -91,8 +103,9 @@ export function ReactorPage() {
         <ExperimentSwitch
           current={experimentId}
           onSelect={(id) => {
+            useSimClock.getState().pause();
+            setSelected(null);
             setExperimentId(id);
-            setRunning(false);
           }}
         />
         {is3d ? (
@@ -112,9 +125,15 @@ export function ReactorPage() {
           <Suspense fallback={<p className="absolute inset-0 grid place-items-center text-sm text-ink-muted">جارٍ تحميل المشهد…</p>}>
             <ReactorCanvas
               setup={setup}
-              volumeL={volumeL}
-              liquidHex={liquidHex}
-              liquidAbsorbance={absorbance}
+              frames={run.frames}
+              addition={addition}
+              dropTimes={drops}
+              rackSlots={slots}
+              vials={vials}
+              selectedVial={selected}
+              onSelectVial={setSelected}
+              vialMenu={menu}
+              laser={laser}
               running={running}
               camera={camera}
               safe={safe}
@@ -124,7 +143,18 @@ export function ReactorPage() {
             />
           </Suspense>
         ) : (
-          <Fallback2D setup={setup} volumeL={volumeL} liquidHex={liquidHex} liquidOpacity={opacity} reasonAr={support.reasonAr} />
+          <Fallback2D
+            setup={setup}
+            frames={run.frames}
+            addition={addition}
+            rackSlots={slots}
+            vials={vials}
+            selectedVial={selected}
+            onSelectVial={setSelected}
+            vialMenu={menu}
+            laser={laser}
+            reasonAr={support.reasonAr}
+          />
         )}
 
         {/* Floating panels: HTML over the canvas; the gaps between them let the pointer reach the scene. */}
@@ -134,26 +164,36 @@ export function ReactorPage() {
             <ControlPanel
               experiment={experiment}
               params={params}
-              running={running}
-              onToggleRun={() => setRunning((r) => !r)}
-              onReset={() => setRunning(false)}
-              speed={speed}
-              onSpeed={setSpeed}
+              run={run}
+              laser={laser}
+              onLaser={setLaser}
+              onSalt={() => setSaltOpen(true)}
               className={cx('max-h-full w-full max-md:max-h-[60%] md:w-[290px] xl:w-[320px]', view === 'control' ? 'flex' : 'max-md:hidden')}
             />
             <ReadingsPanel
-              r={readings}
+              setup={setup}
+              frames={run.frames}
+              computing={run.computing}
+              started={run.run !== null}
+              log={run.log}
+              laser={laser}
               className={cx('max-h-full w-full max-md:max-h-[60%] md:w-[250px] xl:w-[280px]', view === 'readings' ? 'flex' : 'max-md:hidden')}
             />
           </div>
           <div className="flex shrink-0 items-end gap-3">
-            <Timeline t={readings.t} durationS={setup.durationS} className="min-w-0 flex-1" />
-            {import.meta.env.DEV ? (
-              <DebugLiquidPanel hex={liquidHex} absorbance={absorbance} onHex={setLiquidHex} onAbsorbance={setAbsorbance} />
-            ) : null}
+            <Timeline
+              durationS={run.durationS}
+              heatingS={heatingS}
+              heatingTempC={heatingTempC}
+              scrubbable={run.frames.length > 0}
+              onSkipHeating={run.skipHeating}
+              className="min-w-0 flex-1"
+            />
           </div>
         </div>
       </div>
+
+      <SaltDialog open={saltOpen} currentMolPerL={saltOpen ? run.naclNow() : 0} onClose={() => setSaltOpen(false)} onAdd={run.addSalt} />
 
       {/* Phone: one panel at a time */}
       <nav aria-label="عرض الصفحة" className="shrink-0 pb-3 md:hidden">

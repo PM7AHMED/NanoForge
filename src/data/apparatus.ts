@@ -80,6 +80,27 @@ export const BENCH = {
   },
   /** Stirring speed shown on the hot plate, rpm ("vigorous magnetic stirring"). */
   stirRate: { value: 500, unit: 'rpm', source: SRC_SESSION, isApproximate: true },
+  /**
+   * Heating rate of the hot plate for the small volumes of these runs, K/s.
+   * Only sets how long the reactor's heating stage lasts; the model starts at
+   * the reaction temperature.
+   */
+  heatingRate: {
+    value: 0.5,
+    unit: 'K/s',
+    source: 'تقدير تقريبي: سخّان مختبري يرفع نحو 20 mL من الماء من حرارة الغرفة إلى الغليان في بضع دقائق (للعرض فقط)',
+    isApproximate: true,
+  },
+} satisfies Record<string, Quantity>;
+
+export const GLASSWARE = {
+  /** Volume of one drop from a burette tip, L (about 20 drops per mL). */
+  buretteDrop: {
+    value: 0.05e-3,
+    unit: 'L',
+    source: 'Harris, Quantitative Chemical Analysis: a burette drop is ≈ 0.05 mL',
+    isApproximate: true,
+  },
 } satisfies Record<string, Quantity>;
 
 /** Visible range used to average the absorbance for the liquid's opacity, nm. */

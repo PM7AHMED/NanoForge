@@ -1,7 +1,10 @@
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { formatNumber, toDisplay } from '../../lib/units';
+import { useSimClock } from '../../store/simClock';
 import { flaskShape, heightForVolume, innerProfile, radiusAt } from './flaskGeometry';
-import type { ReactorSetup } from './reactorSetup';
+import { LIQUID_OPACITY, type ReactorSetup } from './reactorSetup';
+import { addedShare, beamRemaining, beamVisibility, frameAt, temperatureAt, type Addition, type LiveFrame } from './runModel';
+import type { RackVial } from './scene/Apparatus';
 import { CLAMP_HEIGHT, HOTPLATE, M_TO_SCENE, PLATE_TOP, RACK, SCENE_COLORS, STAND } from './scene/layout';
 
 const S = M_TO_SCENE;
@@ -10,14 +13,41 @@ const Y = (y: number) => -y;
 
 interface Fallback2DProps {
   setup: ReactorSetup;
-  volumeL: number;
-  liquidHex: string;
-  liquidOpacity: number;
+  frames: LiveFrame[];
+  addition: Addition;
+  rackSlots: number;
+  vials: RackVial[];
+  selectedVial: string | null;
+  onSelectVial: (id: string | null) => void;
+  vialMenu: ReactNode;
+  laser: boolean;
   reasonAr?: string;
 }
 
-/** Front view of the bench as an SVG drawing, for devices without WebGL2. Same geometry as the 3D scene. */
-export function Fallback2D({ setup, volumeL, liquidHex, liquidOpacity, reasonAr }: Fallback2DProps) {
+/**
+ * Front view of the bench as an SVG drawing, for devices without WebGL2.
+ * Same geometry as the 3D scene; it follows the run's clock (colour, volume,
+ * temperature, sediment, laser beam, vials).
+ */
+export function Fallback2D({
+  setup,
+  frames,
+  addition,
+  rackSlots,
+  vials,
+  selectedVial,
+  onSelectVial,
+  vialMenu,
+  laser,
+  reasonAr,
+}: Fallback2DProps) {
+  const t = useSimClock((st) => st.simTime);
+  const f = t >= 0 ? frameAt(frames, t) : null;
+  const added = addedShare(addition, t);
+  const volumeL = setup.initialVolumeL + addition.volumeL * added;
+  const liquidHex = f?.flaskHex ?? '#eef3f6';
+  const liquidOpacity = f?.opacity ?? LIQUID_OPACITY.floor;
+  const tempK = temperatureAt(setup, t);
   const shape = useMemo(() => flaskShape(setup.flask), [setup.flask]);
   const base = PLATE_TOP + shape.wall * S;
   const h = heightForVolume(shape, volumeL);
@@ -42,8 +72,14 @@ export function Fallback2D({ setup, volumeL, liquidHex, liquidOpacity, reasonAr 
   const viewTop = flaskTopY + 26;
   const stroke = 'rgb(var(--nf-ink) / 0.55)';
   const thin = 0.22;
-  const n = Math.max(1, setup.vialCount);
+  const n = Math.max(1, rackSlots);
   const pitch = (RACK.width - 2) / n;
+  // Laser beam across the liquid, low in the flask; brightness from N·C_sca, fading with depth.
+  const beamYm = Math.min(h * 0.8, Math.max(shape.heelRadius, h * 0.4));
+  const beamR = radiusAt(shape, beamYm) * S;
+  const beamVis = f ? beamVisibility(f.scattering.mu) : 0;
+  const beamA = f?.scattering.absorbancePerCm ?? 0;
+  const settled = f && f.state.status === 'precipitated' ? f.state.settledFraction : 0;
 
   return (
     <div className="absolute inset-0 flex flex-col items-center justify-center pb-24 pt-8 md:pe-[270px] md:ps-[310px] xl:pe-[300px] xl:ps-[340px]">
@@ -83,7 +119,7 @@ export function Fallback2D({ setup, volumeL, liquidHex, liquidOpacity, reasonAr 
         ) : null}
         <rect x={-5.5} y={Y((HOTPLATE.feet + HOTPLATE.height * 0.62) + 1.3)} width={11} height={2.6} rx={0.3} fill={SCENE_COLORS.display} />
         <text x={-2.7} y={Y((HOTPLATE.feet + HOTPLATE.height * 0.62)) + 0.3} fontSize={0.85} fill={SCENE_COLORS.tempLed} textAnchor="middle" className="nf-num" direction="ltr">
-          {`${formatNumber(toDisplay(setup.temperatureK, '°C'), 1, 1)} °C`}
+          {`${formatNumber(toDisplay(tempK, '°C'), 1, 1)} °C`}
         </text>
         <text x={2.9} y={Y((HOTPLATE.feet + HOTPLATE.height * 0.62)) + 0.3} fontSize={0.85} fill={SCENE_COLORS.rpmLed} textAnchor="middle" className="nf-num" direction="ltr">
           {`${formatNumber(setup.stirRpm, 0)} rpm`}
@@ -94,6 +130,23 @@ export function Fallback2D({ setup, volumeL, liquidHex, liquidOpacity, reasonAr 
 
         {/* Flask: liquid, stir bar, glass, graduations */}
         {liquid ? <path d={liquid} fill={liquidHex} fillOpacity={liquidOpacity} /> : null}
+        {settled > 0 ? (
+          <rect
+            x={-(shape.bodyRadius - shape.heelRadius * 0.4) * S}
+            y={Y(base + Math.max(0.05, 0.6 * settled))}
+            width={2 * (shape.bodyRadius - shape.heelRadius * 0.4) * S}
+            height={Math.max(0.05, 0.6 * settled)}
+            fill={SCENE_COLORS.sediment[setup.metal]}
+          />
+        ) : null}
+        {laser && h > 0
+          ? Array.from({ length: 12 }, (_, i) => {
+              const seg = (2 * beamR) / 12;
+              const x0 = beamR - (i + 1) * seg;
+              const o = beamVis * beamRemaining(beamA, (i + 0.5) * seg);
+              return <rect key={i} x={x0} y={Y(base + beamYm * S) - 0.12} width={seg} height={0.24} fill={SCENE_COLORS.laser} fillOpacity={o} />;
+            })
+          : null}
         {(() => {
           const len = (shape.bodyRadius - shape.heelRadius) * 2 * S * 0.62;
           const r = Math.max(0.22, len * 0.14);
@@ -114,7 +167,7 @@ export function Fallback2D({ setup, volumeL, liquidHex, liquidOpacity, reasonAr 
         })}
 
         {/* Steam while boiling */}
-        {setup.boiling ? (
+        {setup.boiling && t >= 0 ? (
           <g fill="#fff" fillOpacity={0.12}>
             <circle cx={-0.6} cy={Y(flaskTopY + 2)} r={1.4} />
             <circle cx={0.9} cy={Y(flaskTopY + 4.5)} r={2} />
@@ -128,13 +181,16 @@ export function Fallback2D({ setup, volumeL, liquidHex, liquidOpacity, reasonAr 
             <path d={`M -0.08 ${Y(tipY)} L 0.08 ${Y(tipY)} L 0.28 ${Y(tipY + 3)} L -0.28 ${Y(tipY + 3)} Z`} fill="rgb(255 255 255 / 0.08)" stroke={stroke} strokeWidth={thin} />
             <rect x={-1.3} y={Y(tipY + 3.7)} width={2.6} height={0.6} rx={0.3} fill={SCENE_COLORS.ptfe} />
             <rect x={-0.62} y={Y(tipY + 4.2 + 46)} width={1.24} height={46} fill="rgb(255 255 255 / 0.05)" stroke={stroke} strokeWidth={thin} />
-            <rect x={-0.5} y={Y(tipY + 4.2 + 46 * 0.88)} width={1} height={46 * 0.88} fill="#cfe3ff" fillOpacity={0.25} />
+            {(() => {
+              const col = Math.max(0.5, 46 * 0.88 - toDisplay(addition.volumeL * added, 'mL'));
+              return <rect x={-0.5} y={Y(tipY + 4.2 + col)} width={1} height={col} fill="#cfe3ff" fillOpacity={0.25} />;
+            })()}
           </g>
         ) : (
           <g>
             <path d={`M -0.07 ${Y(tipY)} L 0.07 ${Y(tipY)} L 0.42 ${Y(tipY + 4)} L -0.42 ${Y(tipY + 4)} Z`} fill="rgb(255 255 255 / 0.08)" stroke={stroke} strokeWidth={thin} />
             <rect x={-0.42} y={Y(tipY + 34)} width={0.84} height={30} fill="rgb(255 255 255 / 0.05)" stroke={stroke} strokeWidth={thin} />
-            <rect x={-0.32} y={Y(tipY + 14)} width={0.64} height={10} fill="#cfe3ff" fillOpacity={0.25} />
+            {added > 0 ? null : <rect x={-0.32} y={Y(tipY + 14)} width={0.64} height={10} fill="#cfe3ff" fillOpacity={0.25} />}
             <rect x={-0.55} y={Y(tipY + 36.4)} width={1.1} height={2.4} fill={SCENE_COLORS.bulb} />
             <circle cx={0} cy={Y(tipY + 38.2)} r={2.1} fill={SCENE_COLORS.bulb} />
           </g>
@@ -146,10 +202,18 @@ export function Fallback2D({ setup, volumeL, liquidHex, liquidOpacity, reasonAr 
             const i = n - 1 - k;
             const r = Math.min(0.95, pitch * 0.38);
             const lift = i * 0.35;
+            const vial = vials[i];
+            const active = vial !== undefined && vial.id === selectedVial;
             return (
-              <g key={i}>
+              <g
+                key={i}
+                onClick={vial ? () => onSelectVial(active ? null : vial.id) : undefined}
+                className={vial ? 'cursor-pointer' : undefined}
+              >
+                {vial ? <rect x={RACK.x - r * 0.86} y={Y(RACK.height + 3.4 + lift)} width={1.72 * r} height={3.3} fill={vial.hex} /> : null}
                 <rect x={RACK.x - r} y={Y(RACK.height + 4 + lift)} width={2 * r} height={5.2} fill="rgb(255 255 255 / 0.06)" stroke={stroke} strokeWidth={0.15} />
-                <rect x={RACK.x - r * 1.05} y={Y(RACK.height + 4.4 + lift)} width={2.1 * r} height={0.9} fill="#2f3a4a" />
+                <rect x={RACK.x - r * 1.05} y={Y(RACK.height + 4.4 + lift)} width={2.1 * r} height={0.9} fill={active ? '#5b8def' : '#2f3a4a'} />
+                {vial ? <title>{vial.label}</title> : null}
               </g>
             );
           })}
@@ -157,6 +221,24 @@ export function Fallback2D({ setup, volumeL, liquidHex, liquidOpacity, reasonAr 
         </g>
       </svg>
       {reasonAr ? <p className="absolute inset-x-0 top-2 mx-auto max-w-[65ch] text-center text-xs text-ink-muted">{reasonAr}</p> : null}
+      {/* Vial times as a strip under the drawing (the rack is seen end-on), and the open vial's menu. */}
+      {vials.length > 0 ? (
+        <div dir="ltr" className="pointer-events-auto absolute bottom-24 left-1/2 flex max-w-full -translate-x-1/2 flex-wrap justify-center gap-1 px-2">
+          {vials.map((v) => (
+            <button
+              key={v.id}
+              type="button"
+              onClick={() => onSelectVial(v.id === selectedVial ? null : v.id)}
+              className="nf-num flex min-h-8 items-center gap-1 rounded-control border border-line bg-bg/80 px-2 text-xs text-ink"
+              aria-pressed={v.id === selectedVial}
+            >
+              <span className="h-3 w-3 rounded-sm border border-white/20" style={{ backgroundColor: v.hex }} aria-hidden="true" />
+              {v.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      {vialMenu ? <div className="absolute bottom-36 left-1/2 -translate-x-1/2">{vialMenu}</div> : null}
     </div>
   );
 }

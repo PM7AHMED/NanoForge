@@ -1,8 +1,8 @@
 import { EXPERIMENTS } from '../../data/experiments';
-import { AGGREGATE_BANDS, PRECURSOR_BANDS, VIEWS } from '../../data/synthesis';
+import { AGGREGATE_BANDS, PRECURSOR_BANDS, TYNDALL, VIEWS } from '../../data/synthesis';
 import { spectrumToSRGB, type SrgbColor } from '../color/srgb';
 import { broadenInEnergy } from '../mie/broadening';
-import { WAVELENGTHS_NM } from '../mie/grid';
+import { WAVELENGTHS_NM, WL_MIN_NM, WL_STEP_NM } from '../mie/grid';
 import { findLambdaMax } from '../mie/peaks';
 import { spectrum } from '../mie/spectrum';
 import { dilutionFactorOf } from './setup';
@@ -76,16 +76,26 @@ export interface SpectrumAt {
     /** Aggregates: empirical Lorentzian band, qualitative only. */
     aggregates: Float64Array;
   };
+  /** C_sca/C_ext of the particles' Mie spectrum (0 before nucleation). */
+  particleScatteringFraction: Float64Array;
   state: TimelinePoint;
+}
+
+interface ParticleOptics {
+  /** Molar extinction, L/(mol·cm) per mole of metal. */
+  molar: Float64Array;
+  /** Share of the extinction that is scattering, C_sca/C_ext (0–1). */
+  scatteringFraction: Float64Array;
 }
 
 /**
  * Molar extinction of the isolated particles, L/(mol·cm) per mole of metal,
- * at the given state (Mie, then the Ag inhomogeneous broadening).
+ * at the given state (Mie, then the Ag inhomogeneous broadening), with the
+ * scattering share of the unbroadened Mie result.
  */
-function particleMolarExtinction(sim: SimulationResult, s: TimelinePoint): Float64Array {
-  if (!(s.dMedian > 0)) return new Float64Array(WAVELENGTHS_NM.length);
-  const molar = spectrum({
+function particleOptics(sim: SimulationResult, s: TimelinePoint): ParticleOptics | null {
+  if (!(s.dMedian > 0)) return null;
+  const mie = spectrum({
     metal: sim.metal,
     dMedian: s.dMedian,
     sigmaG: s.sigmaG,
@@ -94,8 +104,9 @@ function particleMolarExtinction(sim: SimulationResult, s: TimelinePoint): Float
     dilutionFactor: 1,
     dampingA: sim.optics.dampingA,
     nLocal: sim.optics.nLocal,
-  }).absorbance;
-  return s.broadeningEv > 0 ? broadenInEnergy(WAVELENGTHS_NM, molar, s.broadeningEv) : molar;
+  });
+  const molar = s.broadeningEv > 0 ? broadenInEnergy(WAVELENGTHS_NM, mie.absorbance, s.broadeningEv) : mie.absorbance;
+  return { molar, scatteringFraction: mie.scatteringFraction };
 }
 
 /**
@@ -119,7 +130,8 @@ export function getSpectrumAt(sim: SimulationResult, t: number, view: ViewOption
 
   // Without an aggregate band (Pt), suspended aggregates keep the particles' own spectrum.
   const isolatedShare = Math.max(0, 1 - s.aggFraction - s.settledFraction) + (aggBand ? 0 : s.aggFraction);
-  const molar = s.X > 0 ? particleMolarExtinction(sim, s) : null;
+  const optics = s.X > 0 ? particleOptics(sim, s) : null;
+  const molar = optics?.molar ?? null;
   if (molar) {
     const c = cMetal * s.X * isolatedShare;
     for (let i = 0; i < len; i++) particles[i] = (molar[i] as number) * c * pathCm;
@@ -150,11 +162,81 @@ export function getSpectrumAt(sim: SimulationResult, t: number, view: ViewOption
   for (let i = 0; i < len; i++) {
     absorbance[i] = (particles[i] as number) + (precursor[i] as number) + (aggregates[i] as number);
   }
-  return { wl: Float64Array.from(WAVELENGTHS_NM), absorbance, parts: { particles, precursor, aggregates }, state: s };
+  return {
+    wl: Float64Array.from(WAVELENGTHS_NM),
+    absorbance,
+    parts: { particles, precursor, aggregates },
+    particleScatteringFraction: optics?.scatteringFraction ?? new Float64Array(len),
+    state: s,
+  };
 }
 
 /** Colour of the colloid at time t seen through `view` (D65 light, sRGB). */
 export function getColorAt(sim: SimulationResult, t: number, view: ViewOptions): SrgbColor {
   const perCm = getSpectrumAt(sim, t, { dilutionFactor: view.dilutionFactor, pathCm: 1 }).absorbance;
   return spectrumToSRGB(perCm, view.pathCm);
+}
+
+/** Light scattering of the colloid at one wavelength (the Tyndall effect). Undiluted colloid. */
+export interface Scattering {
+  wavelengthNm: number;
+  /** Isolated particles per cm³. */
+  particlesPerCm3: number;
+  /** Mean scattering cross-section of an isolated particle, cm² (Mie, number-weighted). */
+  cScaCm2: number;
+  /** N·C_sca of the isolated particles, cm⁻¹. */
+  muParticles: number;
+  /**
+   * Scattering coefficient of the suspended aggregates, cm⁻¹: their extinction
+   * × TYNDALL.aggregateScatteringShare. Qualitative, NOT a Mie calculation.
+   */
+  muAggregates: number;
+  /** Total scattering coefficient, cm⁻¹. */
+  mu: number;
+  /** Decadic extinction per cm at this wavelength (everything in the colloid). */
+  absorbancePerCm: number;
+}
+
+/**
+ * Scattering at `wavelengthNm` from a spectrum computed with
+ * `getSpectrumAt(sim, t, { dilutionFactor: 1, pathCm: 1 })`.
+ *
+ *   μ_particles = N·⟨C_sca⟩ = ln10 · A_particles(λ) · C_sca/C_ext
+ *   μ_aggregates = ln10 · A_aggregates(λ) · s_agg
+ *
+ * Pt has no aggregate band, so its suspended aggregates sit in the particle
+ * part of the spectrum; that share is moved to the aggregate term here.
+ */
+export function scatteringFromSpectrum(sim: SimulationResult, spec: SpectrumAt, wavelengthNm: number): Scattering {
+  const i = Math.round((wavelengthNm - WL_MIN_NM) / WL_STEP_NM);
+  if (!(i >= 0 && i < spec.wl.length)) throw new RangeError(`wavelength ${wavelengthNm} nm is off the grid`);
+  const s = spec.state;
+  const share = TYNDALL.aggregateScatteringShare.value;
+  const iso = Math.max(0, 1 - s.aggFraction - s.settledFraction);
+  const hasBand = AGGREGATE_BANDS[sim.metal] !== undefined;
+  const particleShare = iso + (hasBand ? 0 : s.aggFraction);
+  const aParticles = spec.parts.particles[i] as number;
+  const aIsolated = particleShare > 0 ? (aParticles * iso) / particleShare : 0;
+  const aAggregates = hasBand
+    ? (spec.parts.aggregates[i] as number)
+    : particleShare > 0
+      ? (aParticles * s.aggFraction) / particleShare
+      : 0;
+  const muParticles = Math.LN10 * aIsolated * (spec.particleScatteringFraction[i] as number);
+  const muAggregates = Math.LN10 * aAggregates * share;
+  const particlesPerCm3 = s.particlesPerL / 1000;
+  return {
+    wavelengthNm,
+    particlesPerCm3,
+    cScaCm2: particlesPerCm3 > 0 ? muParticles / particlesPerCm3 : 0,
+    muParticles,
+    muAggregates,
+    mu: muParticles + muAggregates,
+    absorbancePerCm: spec.absorbance[i] as number,
+  };
+}
+
+/** Scattering of the undiluted colloid at time t and one wavelength (nm). */
+export function getScatteringAt(sim: SimulationResult, t: number, wavelengthNm: number): Scattering {
+  return scatteringFromSpectrum(sim, getSpectrumAt(sim, t, { dilutionFactor: 1, pathCm: 1 }), wavelengthNm);
 }

@@ -4,27 +4,34 @@ import { METALS } from '../../data/metals';
 import type { SimParams } from '../../engine/synthesis';
 import { cx } from '../../lib/cx';
 import { formatNumber, toDisplay } from '../../lib/units';
+import { SPEEDS, useSimClock } from '../../store/simClock';
 import { fmtParam, reagentShort } from '../designer/format';
 import { FloatingPanel } from './FloatingPanel';
-import { SPEEDS, type Speed } from './reactorSetup';
-
-/** Shown on the buttons that the simulation will drive. */
-const LATER = 'يعمل هذا الزر عند ربط المفاعل بالمحاكاة';
+import type { ReactorRun } from './useReactorRun';
 
 interface ControlPanelProps {
   experiment: Experiment;
   params: SimParams;
-  running: boolean;
-  onToggleRun: () => void;
-  onReset: () => void;
-  speed: Speed;
-  onSpeed: (s: Speed) => void;
+  run: ReactorRun;
+  laser: boolean;
+  onLaser: (on: boolean) => void;
+  onSalt: () => void;
   className?: string;
 }
 
-/** "التحكم": the run's experiment and parameters, playback and the two interventions. */
-export function ControlPanel({ experiment, params, running, onToggleRun, onReset, speed, onSpeed, className }: ControlPanelProps) {
+/** "التحكم": the run's experiment and parameters, playback, aliquots and the interventions. */
+export function ControlPanel({ experiment, params, run, laser, onLaser, onSalt, className }: ControlPanelProps) {
   const metal = METALS[experiment.metal];
+  const running = useSimClock((s) => s.running);
+  const speed = useSimClock((s) => s.speed);
+  const setSpeed = useSimClock((s) => s.setSpeed);
+  const atStart = useSimClock((s) => s.simTime <= run.startT);
+  const atEnd = useSimClock((s) => s.simTime >= run.durationS);
+  const started = useSimClock((s) => s.simTime >= 0);
+  const ready = run.frames.length > 0;
+  const playLabel = running ? 'إيقاف مؤقت' : atEnd ? 'انتهت التجربة' : atStart && !run.run ? 'ابدأ' : 'استئناف';
+  const interval = formatNumber(toDisplay(experiment.aliquotInterval.value, 'min'), 0);
+
   return (
     <FloatingPanel title="التحكم" className={className}>
       <div className="flex flex-col gap-4">
@@ -71,16 +78,23 @@ export function ControlPanel({ experiment, params, running, onToggleRun, onReset
           </dd>
           <dt className="text-ink-muted">المدة</dt>
           <dd>
-            <NumUnit value={formatNumber(toDisplay(params.durationS, 'min'), 0)} unit="min" />
+            <NumUnit value={formatNumber(toDisplay(run.durationS, 'min'), 0)} unit="min" />
           </dd>
         </dl>
 
         <div className="flex flex-col gap-2">
           <div className="flex gap-2">
-            <Button variant="primary" size="sm" className="flex-1" onClick={onToggleRun} aria-pressed={running}>
-              {running ? 'إيقاف مؤقت' : 'ابدأ'}
+            <Button
+              variant="primary"
+              size="sm"
+              className="flex-1"
+              onClick={run.togglePlay}
+              aria-pressed={running}
+              disabled={atEnd && !running}
+            >
+              {playLabel}
             </Button>
-            <Button size="sm" onClick={onReset}>
+            <Button size="sm" onClick={run.reset} disabled={atStart && !run.run}>
               إعادة الضبط
             </Button>
           </div>
@@ -93,7 +107,7 @@ export function ControlPanel({ experiment, params, running, onToggleRun, onReset
                   type="button"
                   role="radio"
                   aria-checked={speed === s}
-                  onClick={() => onSpeed(s)}
+                  onClick={() => setSpeed(s)}
                   className={cx(
                     'nf-num min-h-8 flex-1 rounded-[8px] text-sm transition-colors',
                     speed === s ? 'bg-accent/15 font-semibold text-ink' : 'text-ink-muted hover:text-ink',
@@ -104,14 +118,45 @@ export function ControlPanel({ experiment, params, running, onToggleRun, onReset
               ))}
             </div>
           </div>
+          {run.computing ? (
+            <p className="text-xs text-ink-muted" role="status">
+              جارٍ حساب المحاكاة…
+            </p>
+          ) : null}
+          {run.error ? (
+            <p className="text-xs text-danger" role="alert">
+              تعذّر تشغيل المحاكاة: <Ltr>{run.error}</Ltr>
+            </p>
+          ) : null}
         </div>
 
-        <div className="flex gap-2 border-t border-line pt-3">
-          <Button size="sm" className="flex-1" disabled title={LATER}>
-            سحب عينة
-          </Button>
-          <Button size="sm" className="flex-1" disabled title={LATER}>
-            إضافة ملح <Ltr>NaCl</Ltr>
+        <div className="flex flex-col gap-2 border-t border-line pt-3">
+          <div className="flex gap-2">
+            <Button
+              size="sm"
+              className="flex-1"
+              onClick={run.takeAliquot}
+              disabled={!run.canTakeAliquot || !started}
+              title={run.aliquots.length >= 12 ? 'امتلأ حامل القوارير' : undefined}
+            >
+              سحب عينة
+            </Button>
+            <Button size="sm" className="flex-1" onClick={onSalt} disabled={!ready || !started || run.computing}>
+              إضافة ملح <Ltr>NaCl</Ltr>
+            </Button>
+          </div>
+          <label className="flex min-h-8 cursor-pointer items-center gap-2 text-sm text-ink-muted">
+            <input
+              type="checkbox"
+              checked={run.autoAliquots}
+              onChange={(e) => run.setAutoAliquots(e.target.checked)}
+              className="h-4 w-4 accent-[rgb(var(--nf-accent))]"
+            />
+            سحب عينة تلقائياً كل <Ltr mono>{interval}</Ltr> دقائق
+          </label>
+          <Button size="sm" variant={laser ? 'primary' : 'secondary'} aria-pressed={laser} onClick={() => onLaser(!laser)}>
+            <span aria-hidden="true" className="h-2 w-2 rounded-full bg-[#3dff5a] shadow-[0_0_6px_#3dff5a]" />
+            {laser ? 'أطفئ مؤشر الليزر' : 'شغّل مؤشر الليزر الأخضر'}
           </Button>
         </div>
       </div>

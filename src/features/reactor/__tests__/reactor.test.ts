@@ -12,7 +12,7 @@ import {
   type SetGeometry,
 } from '../scene/layout';
 import { safeAreaFrom } from '../safeArea';
-import { attenuationDistance, liquidOpacity, meanVisibleAbsorbance, reactorSetup } from '../reactorSetup';
+import { liquidOpacity, meanVisibleAbsorbance, reactorSetup } from '../reactorSetup';
 
 describe('Erlenmeyer flask geometry', () => {
   const shape = flaskShape(flaskFor(0.25));
@@ -62,7 +62,7 @@ describe('reactor setup per experiment', () => {
     expect(s.tool).toBe('burette');
     expect(s.heat).toBe(0);
     expect(s.boiling).toBe(false);
-    expect(s.vialCount).toBe(6);
+    expect(s.vialCount).toBe(7);
     expect(s.flask.capacity.value).toBe(0.25);
   });
 
@@ -102,19 +102,6 @@ describe('liquid opacity', () => {
     expect(liquidOpacity(1)).toBeGreaterThan(liquidOpacity(0.2));
     expect(liquidOpacity(50)).toBeCloseTo(0.94, 6);
     expect(liquidOpacity(Number.NaN)).toBeCloseTo(0.22, 9);
-  });
-});
-
-describe('liquid attenuation (Beer–Lambert)', () => {
-  it('equals the path at A = 1 and shortens as A grows', () => {
-    expect(attenuationDistance(1, 8)).toBeCloseTo(8, 9);
-    expect(attenuationDistance(2, 8)).toBeCloseTo(4, 9);
-    expect(attenuationDistance(0.5, 8)).toBeGreaterThan(attenuationDistance(1, 8));
-  });
-
-  it('stays finite for clear water and bad input', () => {
-    expect(attenuationDistance(0, 8)).toBeCloseTo(800, 6);
-    expect(attenuationDistance(Number.NaN, 8)).toBeCloseTo(800, 6);
   });
 });
 

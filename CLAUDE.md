@@ -53,7 +53,8 @@ src/engine/         mie/, synthesis/, color/, analysis/ (pure TypeScript, no Rea
 src/engine/mie/     BHMIE, dielectric function with size correction, lognormal bins, spectrum(),
                     energy-space broadening
 src/engine/synthesis/ simulate(), getSpectrumAt(), getColorAt() (semi-empirical LaMer model),
-                    previewOutcome() (headless run summarised for the designer)
+                    previewOutcome() (headless run summarised for the designer),
+                    getScatteringAt() (N·C_sca at 532 nm), reactorFrames() (per-sample frames for /reactor)
 src/engine/analysis/ stoichiometry.ts: stock masses, moles, ratios, electron balance, yield
 src/engine/color/   spectrumToSRGB() (CIE XYZ → sRGB), CIELAB, HSL
 docs/model.md       model equations, parameters, calibration, limitations (Arabic; shown on /references)
@@ -62,7 +63,9 @@ src/features/       home/, designer/, reactor/, uvvis/, tem/, compare/, referenc
 src/components/ui/  design-system components
 src/app/            router, AppShell, navigation, placeholder page
 src/lib/            units.ts (UI unit conversion, number formatting), numeric.ts, cx.ts
-src/store/          Zustand stores; design.ts (Design shape, defaults, sanitize for saved designs)
+src/store/          Zustand stores; design.ts (Design shape, defaults, sanitize for saved designs),
+                    simClock.ts (reactor clock: simTime, speed, running), runStore.ts (runs, aliquots,
+                    observation log; saved in localStorage)
 src/styles/         tokens.css (CSS variables), index.css (Tailwind layers)
 ```
 
@@ -80,6 +83,14 @@ Hidden, development builds only: `/dev/mie` (temporary Mie check page).
   inhomogeneous broadening that anneals with τ_ripen (FWHM 87 nm at 30 min). Values in
   `src/data/synthesis.ts`, reasoning in `docs/model.md`.
 - Call the engine (Mie and synthesis) from the UI through `mieWorker()`, never on the main thread.
+
+## Reactor run notes
+
+- t = 0 is the start of the reductant addition in every experiment; a heating stage (Au) runs at
+  negative times. The worker's `reactorRun()` precomputes a frame per 5 s sample (flask and vial
+  colour, opacity, scattering at 532 nm, sparkline); the UI interpolates (`frameAt`, no Mie per frame).
+- Scene parts read the clock inside `useFrame` (`clockTime()`); only stepped values (volume, burette
+  level, hot-plate temperature) re-render React. Salt re-runs the engine from its moment.
 
 ## UI layout rules
 

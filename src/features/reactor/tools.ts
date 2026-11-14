@@ -41,7 +41,7 @@ export function toolInfo(id: ToolId, setup: ReactorSetup): ToolInfo {
     case 'rack':
       return {
         name: 'حامل القوارير',
-        purpose: `تُوضع فيه العيّنات المسحوبة كل ${interval} دقائق لقياس طيفها لاحقاً.`,
+        purpose: `تُوضع فيه العيّنات المسحوبة كل ${interval} دقائق، مخفّفةً كما في بروتوكول UV-Vis. انقر قارورةً لفحصها.`,
       };
   }
 }

@@ -246,6 +246,24 @@ export const COLLOID_STABILITY = {
 };
 
 // ---------------------------------------------------------------------------
+// Light scattering (Tyndall effect, laser pointer in /reactor)
+
+export const TYNDALL = {
+  /** Green laser pointer: frequency-doubled Nd:YVO₄ line, nm. */
+  laserWavelength: q(532, 'nm', 'Nd:YVO₄ (1064 nm) frequency-doubled: the 532 nm line of green laser pointers', false),
+  /**
+   * Share of the aggregates' extinction taken as scattering. Large metal
+   * particles scatter about as much as they absorb; applied qualitatively to
+   * the aggregates, which have no Mie calculation.
+   */
+  aggregateScatteringShare: q(
+    0.5,
+    '1',
+    'Jain, Lee, El-Sayed & El-Sayed, J. Phys. Chem. B 110 (2006) 7238–7248: scattering ≈ absorption for Au spheres near 80 nm; applied qualitatively to aggregates',
+  ),
+};
+
+// ---------------------------------------------------------------------------
 // Simulation and viewing conventions
 
 export const SIMULATION = {

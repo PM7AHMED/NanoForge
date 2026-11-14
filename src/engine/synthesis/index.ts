@@ -5,12 +5,22 @@ export {
 export {
   flaskView,
   getColorAt,
+  getScatteringAt,
   getSpectrumAt,
+  scatteringFromSpectrum,
   stateAt,
   vialView,
+  type Scattering,
   type SpectrumAt,
   type ViewOptions,
 } from './observe';
+export {
+  meanVisibleAbsorbance,
+  reactorFrameAt,
+  reactorFrames,
+  type ReactorFrame,
+  type SparkGrid,
+} from './frames';
 export { defaultSimParams, dilutionFactorOf } from './setup';
 export { previewOutcome, type OutcomePreview, type OutcomeSample, type StripSample } from './preview';
 export {

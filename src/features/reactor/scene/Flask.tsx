@@ -1,12 +1,12 @@
 import { Text } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
-import { useEffect, useMemo, useRef } from 'react';
-import { DoubleSide, type BufferGeometry, type Group } from 'three';
+import { useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { DoubleSide, type BufferGeometry, type Group, type MeshPhysicalMaterial } from 'three';
 import monoFont from '../../../assets/fonts/jetbrains-mono-latin-500-normal.woff?url';
 import type { ErlenmeyerSpec } from '../../../data/apparatus';
 import { formatNumber, toDisplay } from '../../../lib/units';
 import { flaskShape, heightForVolume, radiusAt, type FlaskShape } from '../flaskGeometry';
-import { attenuationDistance } from '../reactorSetup';
+import { clockTime } from '../../../store/simClock';
 import {
   flaskShellGeometry,
   liquidBodyGeometry,
@@ -60,9 +60,8 @@ function Graduations({ shape, spec }: { shape: FlaskShape; spec: ErlenmeyerSpec 
 interface LiquidProps {
   shape: FlaskShape;
   volumeL: number;
-  hex: string;
-  /** Mean visible absorbance across the flask. */
-  absorbance: number;
+  /** Colour of the solution at simulated time t (the flask view, "#rrggbb"). */
+  hexAt: (t: number) => string;
   stirring: boolean;
 }
 
@@ -71,10 +70,12 @@ const SEGMENTS = 48;
 
 /**
  * The solution: a body following the flask's inner wall and a top surface
- * with a small meniscus that dips into a vortex while stirring. Colour depth
- * follows Beer–Lambert through the transmission material's attenuation.
+ * with a small meniscus that dips into a vortex while stirring. The engine's
+ * flask colour already holds the Beer–Lambert depth of the flask path, so
+ * the attenuation distance is that path: light crossing the body leaves with
+ * exactly that colour. It follows the clock in useFrame (no React render).
  */
-function Liquid({ shape, volumeL, hex, absorbance, stirring }: LiquidProps) {
+function Liquid({ shape, volumeL, hexAt, stirring }: LiquidProps) {
   const h = heightForVolume(shape, volumeL);
   // Shallow layers get a smaller meniscus so it never reaches the base.
   const meniscus = Math.min(MENISCUS_CM, h * S * 0.2);
@@ -90,10 +91,19 @@ function Liquid({ shape, volumeL, hex, absorbance, stirring }: LiquidProps) {
 
   const depth = useRef(0);
   const phase = useRef(0);
+  const bodyMat = useRef<MeshPhysicalMaterial>(null);
+  const topMat = useRef<MeshPhysicalMaterial>(null);
+  const shownHex = useRef('');
   // Never deeper than half the liquid, so a shallow layer does not expose the base.
   const targetDepth = stirring ? Math.min(radius * VORTEX_DEPTH_SHARE, h * S * 0.5) : 0;
 
   useFrame((state, dt) => {
+    const hex = hexAt(clockTime());
+    if (hex !== shownHex.current && bodyMat.current && topMat.current) {
+      shownHex.current = hex;
+      bodyMat.current.attenuationColor.set(hex);
+      topMat.current.attenuationColor.set(hex);
+    }
     const d = depth.current;
     const next = d + (targetDepth - d) * (1 - Math.exp(-dt * 3));
     const moving = Math.abs(next - d) > 1e-4 || stirring;
@@ -111,8 +121,8 @@ function Liquid({ shape, volumeL, hex, absorbance, stirring }: LiquidProps) {
     color: '#ffffff',
     transmission: 1,
     thickness: path,
-    attenuationColor: hex,
-    attenuationDistance: attenuationDistance(absorbance, path),
+    attenuationColor: hexAt(clockTime()),
+    attenuationDistance: path,
     roughness: 0.04,
     ior: 1.333,
     metalness: 0,
@@ -122,10 +132,10 @@ function Liquid({ shape, volumeL, hex, absorbance, stirring }: LiquidProps) {
     <group>
       {/* Double-sided: three then draws its back faces into the buffer the glass refracts. */}
       <mesh geometry={body} renderOrder={1}>
-        <meshPhysicalMaterial {...common} side={DoubleSide} />
+        <meshPhysicalMaterial ref={bodyMat} {...common} side={DoubleSide} />
       </mesh>
       <mesh geometry={surface} position={[0, h * S, 0]} renderOrder={2}>
-        <meshPhysicalMaterial {...common} side={DoubleSide} />
+        <meshPhysicalMaterial ref={topMat} {...common} side={DoubleSide} />
       </mesh>
     </group>
   );
@@ -153,13 +163,14 @@ function StirBar({ shape, stirring }: { shape: FlaskShape; stirring: boolean }) 
 export interface FlaskProps {
   spec: ErlenmeyerSpec;
   volumeL: number;
-  liquidHex: string;
-  liquidAbsorbance: number;
+  hexAt: (t: number) => string;
   stirring: boolean;
+  /** Drawn inside, from the centre of the inner base (sediment, laser beam). */
+  children?: ReactNode;
 }
 
 /** The flask with its graduations, the solution and the stir bar. Origin: centre of the outer base. */
-export function Flask({ spec, volumeL, liquidHex, liquidAbsorbance, stirring }: FlaskProps) {
+export function Flask({ spec, volumeL, hexAt, stirring, children }: FlaskProps) {
   const shape = useMemo(() => flaskShape(spec), [spec]);
   const shell = useMemo(() => flaskShellGeometry(shape), [shape]);
   useEffect(() => () => shell.dispose(), [shell]);
@@ -168,7 +179,8 @@ export function Flask({ spec, volumeL, liquidHex, liquidAbsorbance, stirring }: 
       {/* Inner base sits one wall thickness above the outer base. */}
       <group position={[0, shape.wall * S, 0]}>
         <StirBar shape={shape} stirring={stirring} />
-        <Liquid shape={shape} volumeL={volumeL} hex={liquidHex} absorbance={liquidAbsorbance} stirring={stirring} />
+        <Liquid shape={shape} volumeL={volumeL} hexAt={hexAt} stirring={stirring} />
+        {children}
         <Graduations shape={shape} spec={spec} />
         {/* Drawn after the liquid; glass casts no dark shadow. */}
         <mesh geometry={shell} renderOrder={3}>

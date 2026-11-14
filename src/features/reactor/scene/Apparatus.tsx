@@ -1,5 +1,5 @@
-import { RoundedBox } from '@react-three/drei';
-import { useMemo } from 'react';
+import { Html, RoundedBox } from '@react-three/drei';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Vector3 } from 'three';
 import { Glass } from './Glass';
 import { BURETTE, PIPETTE, RACK, SCENE_COLORS, STAND } from './layout';
@@ -90,9 +90,11 @@ function Column({ radius, from, to }: { radius: number; from: number; to: number
 }
 
 /** 50 mL burette for NaBH₄: graduated tube, PTFE stopcock and a drawn tip. Origin: the tip. */
-export function Burette() {
+export function Burette({ drainedMl = 0 }: { drainedMl?: number }) {
   const tubeBottom = 4.2;
   const tubeTop = tubeBottom + BURETTE.length;
+  // The column drops as the solution runs out (1 mL per cm of scale).
+  const level = Math.max(tubeBottom + 0.5, tubeBottom + BURETTE.length * BURETTE.fill - drainedMl * BURETTE.cmPerMl);
   return (
     <group>
       <mesh position={[0, 1.5, 0]}>
@@ -111,7 +113,7 @@ export function Burette() {
       <RoundedBox args={[0.5, 1.6, 0.35]} radius={0.12} smoothness={2} position={[1.6, 3.4, 0]}>
         <meshPhysicalMaterial color={SCENE_COLORS.ptfe} roughness={0.5} />
       </RoundedBox>
-      <Column radius={BURETTE.radius * 0.8} from={tubeBottom} to={tubeBottom + BURETTE.length * BURETTE.fill} />
+      <Column radius={BURETTE.radius * 0.8} from={tubeBottom} to={level} />
       <mesh position={[0, (tubeBottom + tubeTop) / 2, 0]} renderOrder={3}>
         <cylinderGeometry args={[BURETTE.radius, BURETTE.radius, BURETTE.length, 24, 1, true]} />
         <Glass kind="tool" thickness={0.2} />
@@ -121,8 +123,8 @@ export function Burette() {
   );
 }
 
-/** Graduated pipette for the citrate, with a rubber bulb on top. Origin: the tip. */
-export function Pipette() {
+/** Graduated pipette for the citrate, with a rubber bulb on top; `empty` once it has been delivered. Origin: the tip. */
+export function Pipette({ empty = false }: { empty?: boolean }) {
   const tipLen = 4;
   const top = tipLen + PIPETTE.length;
   return (
@@ -131,7 +133,7 @@ export function Pipette() {
         <cylinderGeometry args={[PIPETTE.radius, 0.07, tipLen, 16]} />
         <Glass kind="cheap" thickness={0.2} />
       </mesh>
-      <Column radius={PIPETTE.radius * 0.72} from={tipLen} to={tipLen + 10} />
+      {empty ? null : <Column radius={PIPETTE.radius * 0.72} from={tipLen} to={tipLen + 10} />}
       <mesh position={[0, tipLen + PIPETTE.length / 2, 0]} renderOrder={3}>
         <cylinderGeometry args={[PIPETTE.radius, PIPETTE.radius, PIPETTE.length, 20, 1, true]} />
         <Glass kind="tool" thickness={0.2} />
@@ -150,28 +152,112 @@ export function Pipette() {
   );
 }
 
-/** Rack with empty sample vials, one per aliquot. Aliquots fill them in a later step. */
-export function VialRack({ count }: { count: number }) {
-  const n = Math.max(1, count);
+export interface RackVial {
+  id: string;
+  /** Colour of the diluted sample. */
+  hex: string;
+  /** Time label, "m:ss". */
+  label: string;
+}
+
+interface VialRackProps {
+  /** Places in the rack. */
+  slots: number;
+  /** Filled vials, in time order, front to back. */
+  vials: RackVial[];
+  selected: string | null;
+  onSelect: (id: string | null) => void;
+  /** Drawn above the selected vial (its menu). */
+  menu?: ReactNode;
+}
+
+/**
+ * Rack of sample vials, one place per aliquot. A drawn aliquot is a vial of
+ * the diluted solution's colour (1 cm) with its time on a tag; clicking it
+ * opens its menu.
+ */
+export function VialRack({ slots, vials, selected, onSelect, menu }: VialRackProps) {
+  const n = Math.max(1, slots);
   const pitch = (RACK.width - 2) / n;
   const vialR = Math.min(0.95, pitch * 0.38);
+  const [hover, setHover] = useState<string | null>(null);
+  useEffect(() => {
+    if (!hover) return;
+    document.body.style.cursor = 'pointer';
+    return () => {
+      document.body.style.cursor = '';
+    };
+  }, [hover]);
   return (
     <group position={[RACK.x, 0, RACK.z]} rotation={[0, RACK.rotationY, 0]}>
       <RoundedBox args={[RACK.width, RACK.height, RACK.depth]} radius={0.3} smoothness={3} position={[0, RACK.height / 2, 0]} castShadow receiveShadow>
         <meshPhysicalMaterial color="#e7eaee" roughness={0.6} />
       </RoundedBox>
       {Array.from({ length: n }, (_, i) => {
+        // Turned a quarter turn: local −x is the front, so place 0 is the front one.
         const x = -RACK.width / 2 + 1 + pitch * (i + 0.5);
+        const vial = vials[i];
+        const active = vial !== undefined && (vial.id === selected || vial.id === hover);
         return (
-          <group key={i} position={[x, RACK.height - 1.6, 0]}>
+          <group
+            key={i}
+            position={[x, RACK.height - 1.6, 0]}
+            onClick={
+              vial
+                ? (e) => {
+                    e.stopPropagation();
+                    onSelect(vial.id === selected ? null : vial.id);
+                  }
+                : undefined
+            }
+            onPointerOver={vial ? (e) => (e.stopPropagation(), setHover(vial.id)) : undefined}
+            onPointerOut={vial ? () => setHover((h) => (h === vial.id ? null : h)) : undefined}
+          >
+            {vial ? (
+              <mesh position={[0, 1.75, 0]} renderOrder={2}>
+                <cylinderGeometry args={[vialR * 0.86, vialR * 0.86, 3.3, 20]} />
+                <meshPhysicalMaterial color={vial.hex} roughness={0.15} transmission={0.35} thickness={vialR} />
+              </mesh>
+            ) : null}
             <mesh position={[0, 2.6, 0]} renderOrder={3}>
               <cylinderGeometry args={[vialR, vialR, 5.2, 20, 1, true]} />
               <Glass kind="cheap" thickness={0.15} />
             </mesh>
             <mesh position={[0, 5.5, 0]} castShadow>
               <cylinderGeometry args={[vialR * 1.05, vialR * 1.05, 0.9, 20]} />
-              <meshPhysicalMaterial color="#2f3a4a" roughness={0.6} />
+              <meshPhysicalMaterial color={active ? '#5b8def' : '#2f3a4a'} roughness={0.6} />
             </mesh>
+            {vial ? (
+              // The rack runs front to back, so the vials stand almost behind one another on screen:
+              // each tag is lifted a little more than the one in front, giving a readable column.
+              <Html
+                position={[0, 5.9, 0]}
+                zIndexRange={[25, 15]}
+                style={{ left: 0, top: 0, transform: `translate(calc(-100% - 10px), calc(-50% - ${i * 15}px))` }}
+              >
+                <button
+                  type="button"
+                  dir="ltr"
+                  onClick={() => onSelect(vial.id === selected ? null : vial.id)}
+                  onPointerEnter={() => setHover(vial.id)}
+                  onPointerLeave={() => setHover((h) => (h === vial.id ? null : h))}
+                  aria-pressed={vial.id === selected}
+                  aria-label={`عيّنة عند ${vial.label}`}
+                  className={
+                    'nf-num flex items-center gap-1 whitespace-nowrap rounded px-1 text-[11px] leading-4 shadow ' +
+                    (active ? 'bg-accent text-bg' : 'bg-bg/85 text-ink hover:bg-bg')
+                  }
+                >
+                  <span className="h-2 w-2 rounded-sm border border-white/30" style={{ backgroundColor: vial.hex }} aria-hidden="true" />
+                  {vial.label}
+                </button>
+              </Html>
+            ) : null}
+            {vial && vial.id === selected && menu ? (
+              <Html position={[0, 4, 0]} zIndexRange={[40, 35]} style={{ left: 0, top: 0, transform: 'translate(16px, -50%)' }}>
+                {menu}
+              </Html>
+            ) : null}
           </group>
         );
       })}

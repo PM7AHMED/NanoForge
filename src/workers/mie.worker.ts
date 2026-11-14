@@ -2,12 +2,16 @@
 import { expose } from 'comlink';
 import type { SrgbColor } from '../engine/color';
 import { spectrum, type Spectrum, type SpectrumInput } from '../engine/mie';
+import { liquidOpacity } from '../features/reactor/reactorSetup';
 import {
   getColorAt,
   getSpectrumAt,
   previewOutcome,
+  reactorFrames,
   simulate,
   type OutcomePreview,
+  type ReactorFrame,
+  type SparkGrid,
   type SimEvent,
   type SimParams,
   type SimulationResult,
@@ -33,6 +37,20 @@ const api = {
   },
   getColorAt(sim: SimulationResult, t: number, view: ViewOptions): SrgbColor {
     return getColorAt(sim, t, view);
+  },
+  /**
+   * The reactor's run: simulate, then precompute every 5 s sample at or after
+   * `fromT` (colour, opacity, scattering at 532 nm, spectrum sparkline).
+   */
+  reactorRun(
+    params: SimParams,
+    events: SimEvent[],
+    spark: SparkGrid,
+    fromT = 0,
+  ): { sim: SimulationResult; frames: (ReactorFrame & { opacity: number })[] } {
+    const sim = simulate(params, events);
+    const frames = reactorFrames(sim, spark, fromT).map((f) => ({ ...f, opacity: liquidOpacity(f.meanAbsorbance) }));
+    return { sim, frames };
   },
   /** Headless run summarised for the designer's outcome preview and protocol. */
   previewOutcome(params: SimParams): OutcomePreview {

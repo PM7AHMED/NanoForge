@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BENCH, ERLENMEYERS, VISIBLE_RANGE } from '../apparatus';
+import { BENCH, ERLENMEYERS, GLASSWARE, VISIBLE_RANGE } from '../apparatus';
 import { CIE_1931_2DEG, CIE_D65, CIELAB, SRGB } from '../color';
 import { CONSTANTS } from '../constants';
 import { DAMPING_A, DRUDE } from '../drude';
@@ -18,6 +18,7 @@ import {
   PREVIEW,
   PT_MODEL,
   SIMULATION,
+  TYNDALL,
   VIEWS,
 } from '../synthesis';
 
@@ -67,10 +68,12 @@ describe('every value in the data files has a source', () => {
     ['COLLOID_STABILITY', COLLOID_STABILITY],
     ['SIMULATION', SIMULATION],
     ['VIEWS', VIEWS],
+    ['TYNDALL', TYNDALL],
     ['PREVIEW', PREVIEW],
     ['STOCK_SIZING', STOCK_SIZING],
     ['ERLENMEYERS', ERLENMEYERS],
     ['BENCH', BENCH],
+    ['GLASSWARE', GLASSWARE],
     ['VISIBLE_RANGE', VISIBLE_RANGE],
     ['PPE', PPE],
     ['WASTE', WASTE],

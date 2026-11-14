@@ -70,3 +70,33 @@ export function decimalsForStep(step: number): number {
   if (text.includes('e-')) return Number(text.split('e-')[1]);
   return text.split('.')[1]?.length ?? 0;
 }
+
+const SUPERSCRIPT: Record<string, string> = {
+  '-': '⁻',
+  '0': '⁰',
+  '1': '¹',
+  '2': '²',
+  '3': '³',
+  '4': '⁴',
+  '5': '⁵',
+  '6': '⁶',
+  '7': '⁷',
+  '8': '⁸',
+  '9': '⁹',
+};
+
+/** Scientific notation with Western digits, e.g. 9.04e12 → "9.0 × 10¹²". */
+export function formatSci(value: number, fractionDigits = 1): string {
+  if (!Number.isFinite(value)) return '—';
+  if (value === 0) return '0';
+  const exp = Math.floor(Math.log10(Math.abs(value)));
+  let mantissa = Number((value / 10 ** exp).toFixed(fractionDigits));
+  let e = exp;
+  if (Math.abs(mantissa) >= 10) {
+    mantissa /= 10;
+    e += 1;
+  }
+  const m = formatNumber(mantissa, fractionDigits, fractionDigits);
+  if (e === 0) return m;
+  return `${m} × 10${String(e).split('').map((c) => SUPERSCRIPT[c] ?? c).join('')}`;
+}

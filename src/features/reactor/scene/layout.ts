@@ -40,7 +40,14 @@ export const STAND = {
   base: { width: 14, depth: 12, height: 1.2, behind: 4 },
 } as const;
 /** 50 mL burette: graduated tube length and outer radius. */
-export const BURETTE = { radius: 0.65, length: 62, fill: 0.88 } as const;
+export const BURETTE = {
+  radius: 0.65,
+  length: 62,
+  /** Share of the tube filled before the run. */
+  fill: 0.88,
+  /** A 50 mL burette's scale spans about 50 cm of the tube: 1 mL per cm (drawing). */
+  cmPerMl: 1,
+} as const;
 export const PIPETTE = { radius: 0.42, length: 32 } as const;
 /** Height above the tool's tip where the stand's clamp holds it. */
 export const CLAMP_HEIGHT = { burette: 38, pipette: 24 } as const;
@@ -82,6 +89,10 @@ export const SCENE_COLORS = {
   ptfe: '#f4f5f6',
   bulb: '#c0392b',
   graduation: '#ffffff',
+  /** 532 nm laser light. */
+  laser: '#3dff5a',
+  /** Settled metal on the flask's base: grey-black silver, dark purple-black gold, black platinum. */
+  sediment: { Ag: '#2e2f33', Au: '#2a1a33', Pt: '#151618' },
   /** Key light, about 5500 K. */
   key: '#ffece0',
   fill: '#b9cbff',

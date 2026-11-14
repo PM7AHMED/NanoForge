@@ -1,4 +1,4 @@
-import { BENCH, VISIBLE_RANGE, type ErlenmeyerSpec } from '../../data/apparatus';
+import { BENCH, type ErlenmeyerSpec } from '../../data/apparatus';
 import { EXPERIMENTS, type ExperimentId } from '../../data/experiments';
 import type { MetalId } from '../../data/metals';
 import type { ReagentId } from '../../data/reagents';
@@ -7,9 +7,7 @@ import { flaskFor } from './flaskGeometry';
 
 export type AdditionTool = 'burette' | 'pipette';
 
-/** Playback speeds of the run (simulated seconds per real second). */
-export const SPEEDS = [1, 10, 60] as const;
-export type Speed = (typeof SPEEDS)[number];
+export { SPEEDS, type Speed } from '../../store/simClock';
 
 /** What the bench looks like for a run, before time starts. Internal units. */
 export interface ReactorSetup {
@@ -31,7 +29,7 @@ export interface ReactorSetup {
   stirRpm: number;
   durationS: number;
   aliquotIntervalS: number;
-  /** Vials in the rack: one per aliquot over the run. */
+  /** Vials in the rack: one per scheduled aliquot over the run, t = 0 included. */
   vialCount: number;
 }
 
@@ -68,22 +66,12 @@ export function reactorSetup(params: SimParams): ReactorSetup {
     stirRpm: BENCH.stirRate.value,
     durationS: params.durationS,
     aliquotIntervalS: exp.aliquotInterval.value,
-    vialCount: Math.floor(params.durationS / exp.aliquotInterval.value + 1e-9),
+    vialCount: Math.floor(params.durationS / exp.aliquotInterval.value + 1e-9) + 1,
   };
 }
 
-/** Mean decadic absorbance over the visible range (380–780 nm). */
-export function meanVisibleAbsorbance(wl: ArrayLike<number>, absorbance: ArrayLike<number>): number {
-  let sum = 0;
-  let n = 0;
-  for (let i = 0; i < wl.length; i++) {
-    const w = wl[i] as number;
-    if (w < VISIBLE_RANGE.min.value || w > VISIBLE_RANGE.max.value) continue;
-    sum += absorbance[i] as number;
-    n++;
-  }
-  return n > 0 ? sum / n : 0;
-}
+/** Mean decadic absorbance over the visible range (380–780 nm); computed in the engine. */
+export { meanVisibleAbsorbance } from '../../engine/synthesis';
 
 /**
  * Opacity of the liquid mesh from its mean visible absorbance: the share of
@@ -97,20 +85,4 @@ export function liquidOpacity(meanAbsorbance: number): number {
   const a = Number.isFinite(meanAbsorbance) ? Math.max(0, meanAbsorbance) : 0;
   const stopped = 1 - Math.pow(10, -a);
   return LIQUID_OPACITY.floor + (LIQUID_OPACITY.ceiling - LIQUID_OPACITY.floor) * stopped;
-}
-
-/** Below this mean absorbance the liquid is treated as clear water. */
-export const MIN_ABSORBANCE = 0.01;
-
-/**
- * Attenuation distance for the liquid's transmission material. three.js
- * attenuates light as attenuationColor^(d / attenuationDistance), which is
- * Beer–Lambert per colour channel. With attenuationDistance = L / A, light
- * crossing the flask (path L) reaches the given colour when A = 1, the colour
- * deepens as A grows (shorter distance) and fades to clear as A → 0.
- * `pathLength` and the result share one unit (scene cm).
- */
-export function attenuationDistance(meanAbsorbance: number, pathLength: number): number {
-  const a = Number.isFinite(meanAbsorbance) ? meanAbsorbance : 0;
-  return pathLength / Math.max(MIN_ABSORBANCE, a);
 }

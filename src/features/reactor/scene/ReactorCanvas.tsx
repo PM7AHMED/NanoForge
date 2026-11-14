@@ -3,15 +3,21 @@ import { Canvas, useThree } from '@react-three/fiber';
 import { Bloom, EffectComposer, N8AO, SMAA, ToneMapping, Vignette } from '@react-three/postprocessing';
 import { ToneMappingMode } from 'postprocessing';
 import { Object3D } from 'three';
-import { Component, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { flaskShape } from '../flaskGeometry';
+import { Component, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { BENCH as BENCH_DATA } from '../../../data/apparatus';
+import { toDisplay } from '../../../lib/units';
+import { useSimClock } from '../../../store/simClock';
+import { flaskShape, heightForVolume, type FlaskShape } from '../flaskGeometry';
 import type { ReactorSetup } from '../reactorSetup';
+import { addedShare, frameAt, temperatureAt, type Addition, type LiveFrame } from '../runModel';
 import { toolInfo } from '../tools';
-import { Burette, Clamp, Pipette, Stand, VialRack } from './Apparatus';
+import { Burette, Clamp, Pipette, Stand, VialRack, type RackVial } from './Apparatus';
 import { Backdrop, Bench, HotPlate } from './Bench';
 import { CameraRig } from './CameraRig';
 import { Flask } from './Flask';
+import { liquidSurfaceRadius } from './geometry';
 import { HoverTool } from './Hover';
+import { ClockInvalidator, Drops, Laser, Sediment } from './Live';
 import {
   CAMERA_FOV,
   CLAMP_HEIGHT,
@@ -178,12 +184,21 @@ function DevHooks({ tier, setTier }: { tier: Tier; setTier: (t: Tier) => void })
 
 export interface ReactorSceneProps {
   setup: ReactorSetup;
-  /** Liquid in the flask, L. */
-  volumeL: number;
-  liquidHex: string;
-  /** Mean visible absorbance of the liquid across the flask. */
-  liquidAbsorbance: number;
-  /** Animations run (stir bar, vortex, steam) only while the run is playing. */
+  /** Precomputed samples of the run (empty before it starts). */
+  frames: LiveFrame[];
+  /** The reductant: how much goes in and over how long. */
+  addition: Addition;
+  /** Simulated times at which a drop is drawn. */
+  dropTimes: number[];
+  /** Places in the vial rack and the drawn aliquots. */
+  rackSlots: number;
+  vials: RackVial[];
+  selectedVial: string | null;
+  onSelectVial: (id: string | null) => void;
+  /** Menu of the selected vial. */
+  vialMenu: ReactNode;
+  laser: boolean;
+  /** Animations run (stir bar, vortex, steam, drops) only while the run is playing. */
   running: boolean;
   camera: CameraCommand | null;
   /** Part of the canvas not covered by the floating panels or the timeline, CSS px. */
@@ -192,10 +207,41 @@ export interface ReactorSceneProps {
   onContextLost: () => void;
 }
 
-function Scene({ setup, volumeL, liquidHex, liquidAbsorbance, running, camera, safe }: Omit<ReactorSceneProps, 'onContextLost'>) {
+/** Liquid volume is redrawn in 0.5 mL steps as the reductant goes in (fewer geometry rebuilds). */
+const VOLUME_STEP_L = 0.5e-3;
+const CLEAR = '#ffffff';
+
+function Scene({
+  setup,
+  frames,
+  addition,
+  dropTimes,
+  rackSlots,
+  vials,
+  selectedVial,
+  onSelectVial,
+  vialMenu,
+  laser,
+  running,
+  camera,
+  safe,
+}: Omit<ReactorSceneProps, 'onContextLost'>) {
   const [fx, fz] = FLASK_XZ;
   const height = flaskTop(setup.flask);
-  const shape = useMemo(() => flaskShape(setup.flask), [setup.flask]);
+  const shape: FlaskShape = useMemo(() => flaskShape(setup.flask), [setup.flask]);
+  // Clock-driven values that change the geometry or text re-render in steps only.
+  const volumeL = useSimClock(
+    (s) => setup.initialVolumeL + Math.round((addition.volumeL * addedShare(addition, s.simTime)) / VOLUME_STEP_L) * VOLUME_STEP_L,
+  );
+  const drainedMl = useSimClock((s) => Math.round(toDisplay(addition.volumeL * addedShare(addition, s.simTime), 'mL') * 2) / 2);
+  // Steps of 0.5 °C, as the hot plate's display shows.
+  const tempK = useSimClock((s) => Math.round(toDisplay(temperatureAt(setup, s.simTime), '°C') * 2) / 2 + 273.15);
+  const boilingNow = tempK >= BENCH_DATA.waterBoiling.value - 0.5 && setup.boiling;
+  const hexAt = useCallback((t: number) => frameAt(frames, t)?.flaskHex ?? CLEAR, [frames]);
+  const liquidH = heightForVolume(shape, volumeL);
+  const innerBase = PLATE_TOP + shape.wall * M_TO_SCENE;
+  const surfaceY = innerBase + liquidH * M_TO_SCENE;
+  const surfaceR = liquidSurfaceRadius(shape, liquidH);
   const outerR = (setup.flask.bodyDiameter.value / 2) * M_TO_SCENE;
   const tipY = PLATE_TOP + height + 1.6;
   const tool = setup.tool;
@@ -242,20 +288,17 @@ function Scene({ setup, volumeL, liquidHex, liquidAbsorbance, running, camera, s
         anchor={[-HOTPLATE.width / 2 - 0.5, HOTPLATE.feet + HOTPLATE.height * 0.6, HOTPLATE.depth / 2]}
         side="left"
       >
-        <HotPlate temperatureK={setup.temperatureK} rpm={setup.stirRpm} heat={setup.heat} />
+        <HotPlate temperatureK={tempK} rpm={setup.stirRpm} heat={setup.heat} />
       </HoverTool>
 
       <group position={[fx, PLATE_TOP, fz]}>
         <HoverTool info={toolInfo('flask', setup)} anchor={[outerR + 1, height * 0.45, 0]} side="right">
-          <Flask
-            spec={setup.flask}
-            volumeL={volumeL}
-            liquidHex={liquidHex}
-            liquidAbsorbance={liquidAbsorbance}
-            stirring={running}
-          />
+          <Flask spec={setup.flask} volumeL={volumeL} hexAt={hexAt} stirring={running}>
+            <Sediment shape={shape} frames={frames} metal={setup.metal} />
+            {laser ? <Laser shape={shape} liquidH={liquidH} frames={frames} baseY={innerBase} /> : null}
+          </Flask>
         </HoverTool>
-        {setup.boiling && running ? (
+        {boilingNow && running ? (
           <group position={[0, height, 0]}>
             <Steam mouthRadius={shape.neckRadius * M_TO_SCENE} />
           </group>
@@ -265,16 +308,20 @@ function Scene({ setup, volumeL, liquidHex, liquidAbsorbance, running, camera, s
       <Stand />
       <group position={[fx, tipY, fz]}>
         <HoverTool info={toolInfo(tool, setup)} anchor={[1.4, CLAMP_HEIGHT[tool] * 0.45, 0]} side="right">
-          {tool === 'burette' ? <Burette /> : <Pipette />}
+          {tool === 'burette' ? <Burette drainedMl={drainedMl} /> : <Pipette empty={drainedMl > 0} />}
         </HoverTool>
+      </group>
+      <group position={[fx, 0, fz]}>
+        <Drops times={dropTimes} tipY={tipY} surfaceY={surfaceY} surfaceR={surfaceR} frames={frames} running={running} />
       </group>
       <Clamp to={[fx, clampY, fz]} />
 
       <HoverTool info={toolInfo('rack', setup)} anchor={[RACK.x - RACK.depth / 2 - 0.5, 4, RACK.z]} side="left">
-        <VialRack count={setup.vialCount} />
+        <VialRack slots={rackSlots} vials={vials} selected={selectedVial} onSelect={onSelectVial} menu={vialMenu} />
       </HoverTool>
 
       <CameraRig command={camera} geometry={geometry} safe={safe} />
+      <ClockInvalidator />
       <DrawOnMount />
     </>
   );
