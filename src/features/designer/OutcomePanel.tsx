@@ -1,11 +1,14 @@
 import { useId, useState, type ReactNode } from 'react';
-import { Badge, BidiText, NumUnit } from '../../components/ui';
+import { Badge, BidiText, NumUnit, Tooltip } from '../../components/ui';
 import { MODEL_LABELS_AR } from '../../data/synthesis';
-import type { OutcomePreview, OutcomeSample, SynthesisStatus } from '../../engine/synthesis';
+import type { OutcomePreview, SynthesisStatus } from '../../engine/synthesis';
 import { cx } from '../../lib/cx';
 import { formatNumber } from '../../lib/units';
 import { fmtMin } from './format';
 import { STATUS_AR, type DesignBanner } from './warnings';
+
+const HWHM_NOTE =
+  'لا ينخفض الامتصاص إلى نصف القمة في الجانب الأزرق، لأن امتصاص الانتقالات بين النطاقات يرتفع نحو الأشعة فوق البنفسجية. لذا قُدِّر العرض الكامل بضعف نصف العرض من الجانب الأحمر (2×HWHM)، على افتراض قمة متناظرة.';
 
 const STATUS_TONE: Record<SynthesisStatus, 'ok' | 'approx' | 'danger'> = {
   normal: 'ok',
@@ -44,45 +47,61 @@ function Tile({ label, children }: { label: string; children: ReactNode }) {
 }
 
 /** Time ticks of the colour strip, min. */
-const TICKS_MIN = [0, 1, 5, 15, 30, 60];
+const TICKS_MIN = [0, 1, 2, 5, 15, 30, 60];
+
+function Strip({ label, stops, aria }: { label: string; stops: string; aria: string }) {
+  return (
+    <div className="flex items-center gap-3">
+      <span className="w-24 shrink-0 text-start text-xs text-ink-muted">{label}</span>
+      <div
+        dir="ltr"
+        className="nf-swatch h-5 flex-1 rounded-[6px] border border-white/15"
+        style={{ backgroundImage: `linear-gradient(to right, ${stops})` }}
+        role="img"
+        aria-label={aria}
+      />
+    </div>
+  );
+}
 
 /**
- * Flask colour from t = 0 to the end as one continuous strip. The axis is
- * √t so the fast early changes are visible next to a 30 min run.
+ * Colour from t = 0 to the end as continuous strips: the flask (undiluted)
+ * and the diluted sample. The axis is √t so the fast early changes are
+ * visible next to a 30 min run.
  */
 function ColourTimeline({ preview }: { preview: OutcomePreview }) {
   const end = preview.final.t;
-  const samples: OutcomeSample[] = [
-    ...preview.progression,
-    ...(preview.additionEnd ? [preview.additionEnd] : []),
-    ...preview.aliquots,
-    preview.final,
-  ]
-    .filter((s, i, all) => all.findIndex((o) => o.t === s.t) === i)
-    .sort((a, b) => a.t - b.t);
   const pos = (t: number) => (end > 0 ? Math.sqrt(Math.min(t, end) / end) * 100 : 0);
-  const gradient = `linear-gradient(to right, ${samples.map((s) => `${s.flaskHex} ${pos(s.t).toFixed(2)}%`).join(', ')})`;
+  const stops = (key: 'flaskHex' | 'vialHex') =>
+    preview.strip.map((s) => `${s[key]} ${pos(s.t).toFixed(2)}%`).join(', ');
   const ticks = TICKS_MIN.filter((m) => m * 60 <= end + 1e-9);
+  const first = preview.strip[0];
+  const last = preview.strip[preview.strip.length - 1];
 
   return (
     <figure className="flex flex-col gap-1.5">
       <figcaption className="flex items-baseline justify-between gap-3 text-xs text-ink-muted">
-        <span>لون المحلول في الدورق مع الزمن</span>
+        <span>تغيّر اللون مع الزمن</span>
         <span>محور الزمن غير خطي</span>
       </figcaption>
-      <div dir="ltr" className="flex flex-col gap-1">
-        <div
-          className="nf-swatch h-7 rounded-control border border-white/15"
-          style={{ backgroundImage: gradient }}
-          role="img"
-          aria-label={`تغيّر اللون من ${samples[0]?.flaskHex ?? ''} إلى ${preview.final.flaskHex} خلال ${fmtMin(end)}`}
-        />
-        <div className="relative h-4 text-xs text-ink-muted">
+      <Strip
+        label="الدورق"
+        stops={stops('flaskHex')}
+        aria={`الدورق: من ${first?.flaskHex ?? ''} إلى ${last?.flaskHex ?? ''} خلال ${fmtMin(end)}`}
+      />
+      <Strip
+        label="العيّنة المخفَّفة"
+        stops={stops('vialHex')}
+        aria={`العيّنة المخفَّفة: من ${first?.vialHex ?? ''} إلى ${last?.vialHex ?? ''} خلال ${fmtMin(end)}`}
+      />
+      <div className="flex gap-3">
+        <span className="w-24 shrink-0" />
+        <div dir="ltr" className="relative h-4 flex-1 text-xs text-ink-muted">
           {ticks.map((m, i) => (
             <span
               key={m}
               className={cx(
-                'nf-num absolute top-0',
+                'nf-num absolute top-0 whitespace-nowrap',
                 i === 0 ? 'translate-x-0' : i === ticks.length - 1 && m * 60 === end ? '-translate-x-full' : '-translate-x-1/2',
               )}
               style={{ left: `${pos(m * 60)}%` }}
@@ -181,7 +200,7 @@ export function OutcomePanel({ preview, pending, error, banners, className }: Ou
         <div aria-live="polite" aria-busy={pending} className={cx('flex flex-col gap-3 transition-opacity', pending && 'opacity-60')}>
           <div className="flex items-center gap-5">
             <FlaskSwatch hex={f.flaskHex} className="h-20 w-16" />
-            <dl className="grid max-w-4xl flex-1 grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 md:grid-cols-5">
+            <dl className="grid min-w-0 flex-1 grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 md:grid-cols-5">
               <Tile label="القطر الوسيط d">
                 <NumUnit value={formatNumber(f.dMedian, 1)} unit="nm" />
               </Tile>
@@ -195,7 +214,20 @@ export function OutcomePanel({ preview, pending, error, banners, className }: Ou
                   <NumUnit value={formatNumber(f.lambdaMax, 0)} unit="nm" />
                 )}
               </Tile>
-              <Tile label="FWHM">{f.fwhm === null ? dash : <NumUnit value={formatNumber(f.fwhm, 0)} unit="nm" />}</Tile>
+              <Tile label="FWHM">
+                {f.fwhm === null ? (
+                  dash
+                ) : (
+                  <span className="inline-flex items-baseline gap-2">
+                    <NumUnit value={formatNumber(f.fwhm, 0)} unit="nm" />
+                    {f.fwhmMethod === 'red-hwhm' ? (
+                      <Tooltip content={HWHM_NOTE}>
+                        <span className="nf-num rounded bg-glass-strong px-1.5 text-xs text-ink-muted">2×HWHM</span>
+                      </Tooltip>
+                    ) : null}
+                  </span>
+                )}
+              </Tile>
               <Tile label="الحالة">
                 <Badge tone={STATUS_TONE[f.status]} className="text-sm">
                   {STATUS_AR[f.status]}

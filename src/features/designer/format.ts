@@ -17,10 +17,16 @@ export function fmtParam(value: number, param: Param): string {
 
 export const fmtMl = (litres: number) => `${formatNumber(toDisplay(litres, 'mL'), 2)} mL`;
 export const fmtMin = (seconds: number) => `${formatNumber(toDisplay(seconds, 'min'), 2)} min`;
-export const fmtUmol = (mol: number) => `${formatNumber(toDisplay(mol, 'µmol'), 2)} µmol`;
+/** Amount of substance: µmol, or mmol from 1000 µmol. */
+export function fmtUmol(mol: number): string {
+  const umol = toDisplay(mol, 'µmol');
+  return Number(umol.toFixed(2)) >= 1000 ? `${formatNumber(umol / 1000, 2)} mmol` : `${formatNumber(umol, 2)} µmol`;
+}
 export const fmtMm = (molPerL: number) => `${formatNumber(toDisplay(molPerL, 'mM'), 3)} mM`;
-/** Mass to weigh: always two decimals. */
-export const fmtMg = (mg: number) => `${formatNumber(mg, 2, 2)} mg`;
+/** Mass to weigh: two decimals, in mg, or in g from 1000 mg. */
+export function fmtMg(mg: number): string {
+  return Number(mg.toFixed(2)) >= 1000 ? `${formatNumber(mg / 1000, 2, 2)} g` : `${formatNumber(mg, 2, 2)} mg`;
+}
 export const fmtRatio = (r: number) => formatNumber(r, 2);
 export const fmtNm = (nm: number) => `${formatNumber(nm, 1)} nm`;
 export const fmtPercent = (fraction: number) => `${formatNumber(fraction * 100, 1)}%`;

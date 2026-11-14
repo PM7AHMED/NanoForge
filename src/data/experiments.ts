@@ -411,18 +411,21 @@ export const EXPERIMENTS: Record<ExperimentId, Experiment> = {
 };
 
 /**
- * Volume of each stock solution prepared before the synthesis, L. The mass
- * to weigh is m = C × V_stock × M. One value for every stock solution.
+ * Sizing of the stock solutions. Each stock is made up in a volumetric
+ * flask; by default the smallest standard flask that holds at least
+ * `headroom` × the volume the synthesis uses. The mass to weigh is
+ * m = C × V_stock × M.
  */
-export const STOCK_VOLUME: Param = {
-  default: mL(100),
-  min: mL(10),
-  max: mL(500),
-  step: mL(10),
-  unit: 'L',
-  displayUnit: 'mL',
-  source: SRC_SESSION,
-  isApproximate: false,
+export const STOCK_SIZING = {
+  /** Standard one-mark volumetric flask capacities offered, L (ascending). */
+  flasks: {
+    value: [10, 25, 50, 100, 250, 500].map(mL),
+    unit: 'L',
+    source: 'ISO 1042:1998, Laboratory glassware: one-mark volumetric flasks (subset of the nominal capacities)',
+    isApproximate: false,
+  },
+  /** Stock prepared ÷ volume used, at least. */
+  headroom: { value: 1.2, unit: '1', source: SRC_SESSION, isApproximate: false },
 };
 
 export const EXPERIMENT_IDS: readonly ExperimentId[] = ['ag-nabh4', 'au-turkevich', 'pt-nabh4'];

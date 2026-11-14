@@ -24,8 +24,11 @@ function render(segments: BidiSegment[]) {
  * Renders an Arabic string with every Latin run isolated left to right, and
  * keeps short parentheticals such as "(نمط Creighton)" on one line.
  * Use it for every user-facing string that comes from the data files.
+ *
+ * Always renders ONE inline span, so inside a flex or grid container the
+ * text stays a single item instead of each run becoming its own item.
  */
 export function BidiText({ children, className }: BidiTextProps) {
   const content = useMemo(() => render(segmentBidi(children)), [children]);
-  return className ? <span className={className}>{content}</span> : <>{content}</>;
+  return <span className={className}>{content}</span>;
 }

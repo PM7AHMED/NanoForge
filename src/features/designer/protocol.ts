@@ -97,14 +97,14 @@ function addStep(ctx: Ctx, id: ReagentId, how: string): Pick<ProtocolStep, 'titl
 }
 
 function silver(ctx: Ctx): ProtocolStep[] {
-  const { exp, design } = ctx;
+  const { exp } = ctx;
   const { drops, sampleVolume, diluentVolume } = exp.dilution;
   const sample = drops ? `${formatNumber(drops.count.value, 0)} قطرات` : fmtMl(sampleVolume.value);
   return [
     {
       title: 'حضّر المحاليل الأم، وNaBH₄ طازجاً',
-      chips: [fmtMl(design.stockVolumeL)],
-      detail: `حجم كل محلول أم ${fmtMl(design.stockVolumeL)}. يُحضَّر محلول NaBH₄ قبل الاستعمال مباشرة. ${SEE_QUANTITIES}`,
+      chips: [],
+      detail: `يُحضَّر محلول NaBH₄ قبل الاستعمال مباشرة. أحجام المحاليل الأم والكتل في تبويب «الكميات».`,
       expected: [],
     },
     {

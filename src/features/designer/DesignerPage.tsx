@@ -2,8 +2,10 @@ import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '../../components/ui';
 import { EXPERIMENTS, isExperimentId, type ExperimentId } from '../../data/experiments';
+import type { ReagentId } from '../../data/reagents';
 import { computeStoichiometry } from '../../engine/analysis';
 import { cx } from '../../lib/cx';
+import { useMediaQuery } from '../../lib/useMediaQuery';
 import { designToSimParams, type Design } from '../../store/design';
 import { useLabStore } from '../../store/labStore';
 import { DesignsMenu } from './DesignsMenu';
@@ -53,14 +55,24 @@ export function DesignerPage() {
 
   const experiment = EXPERIMENTS[experimentId];
   const params = useMemo(() => designToSimParams(design), [design]);
-  const stoich = useMemo(() => computeStoichiometry(params, design.stockVolumeL), [params, design.stockVolumeL]);
+  const stoich = useMemo(() => computeStoichiometry(params, design.stockVolumes), [params, design.stockVolumes]);
   const outcome = useOutcomePreview(params);
   // A result for another experiment (just switched) is not shown.
   const preview = outcome.preview?.experimentId === experimentId ? outcome.preview : null;
   const banners = useMemo(() => designBanners(stoich, preview), [stoich, preview]);
   const steps = useMemo(() => buildProtocol(design, stoich, preview), [design, stoich, preview]);
 
-  const [tab, setTab] = useState<Tab>('quantities');
+  // Tall laptop screens show the quantities as their own block above the tabs.
+  const tall = useMediaQuery('(min-width: 1280px) and (min-height: 950px)');
+  const tabs = tall ? TABS.filter((t) => t.id !== 'quantities') : TABS;
+  const [chosenTab, setTab] = useState<Tab>('quantities');
+  const tab: Tab = tall && chosenTab === 'quantities' ? 'protocol' : chosenTab;
+  const onStockVolumeChange = (id: ReagentId, litres: number | null) => {
+    const stockVolumes = { ...design.stockVolumes };
+    if (litres === null) delete stockVolumes[id];
+    else stockVolumes[id] = litres;
+    setDesign({ ...design, stockVolumes });
+  };
   const [view, setView] = useState<MobileView>('params');
   const [studentName, setStudentName] = useState('');
   const baseId = useId();
@@ -81,15 +93,15 @@ export function DesignerPage() {
   };
   // Tabs read right to left: ArrowLeft moves to the next tab.
   const onTabKey = (event: KeyboardEvent<HTMLButtonElement>) => {
-    const i = TABS.findIndex((t) => t.id === tab);
+    const i = tabs.findIndex((t) => t.id === tab);
     let next: number;
-    if (event.key === 'ArrowLeft') next = (i + 1) % TABS.length;
-    else if (event.key === 'ArrowRight') next = (i - 1 + TABS.length) % TABS.length;
+    if (event.key === 'ArrowLeft') next = (i + 1) % tabs.length;
+    else if (event.key === 'ArrowRight') next = (i - 1 + tabs.length) % tabs.length;
     else if (event.key === 'Home') next = 0;
-    else if (event.key === 'End') next = TABS.length - 1;
+    else if (event.key === 'End') next = tabs.length - 1;
     else return;
     event.preventDefault();
-    const id = (TABS[next] as (typeof TABS)[number]).id;
+    const id = (tabs[next] as (typeof tabs)[number]).id;
     setTab(id);
     tabRefs.current[id]?.focus();
   };
@@ -118,7 +130,10 @@ export function DesignerPage() {
             experiment={experiment}
             design={design}
             onChange={setDesign}
-            className={cx('w-full md:w-[300px] md:shrink-0 xl:w-[340px]', view === 'params' ? 'flex' : 'max-md:hidden')}
+            className={cx(
+              'w-full md:max-h-full md:w-[300px] md:shrink-0 md:self-start xl:w-[340px]',
+              view === 'params' ? 'flex' : 'max-md:hidden',
+            )}
           />
 
           <div className={cx('min-h-0 min-w-0 flex-1 flex-col gap-3', view === 'params' ? 'hidden md:flex' : 'flex')}>
@@ -130,15 +145,34 @@ export function DesignerPage() {
               className={cx('shrink-0', view === 'outcome' ? 'max-md:nf-scroll max-md:min-h-0 max-md:flex-1' : 'max-md:hidden')}
             />
 
+            {tall ? (
+              <section
+                aria-labelledby={`${baseId}-qty`}
+                className="flex shrink-0 flex-col gap-3 rounded-panel border border-line bg-glass px-5 py-4 shadow-panel"
+              >
+                <h2 id={`${baseId}-qty`} className="text-base font-semibold">
+                  الكميات
+                </h2>
+                <QuantitiesTab
+                  experiment={experiment}
+                  design={design}
+                  stoich={stoich}
+                  onStockVolumeChange={onStockVolumeChange}
+                />
+              </section>
+            ) : null}
+
             <section
               aria-label="الكميات والبروتوكول والسلامة"
               className={cx(
-                'min-h-0 flex-1 flex-col rounded-panel border border-line bg-glass shadow-panel',
+                // Fits its content, capped by the space left (fills it on tall screens); scrolls inside when longer.
+                'min-h-0 flex-col rounded-panel border border-line bg-glass shadow-panel max-md:flex-1',
+                tall && 'flex-1',
                 view === 'protocol' ? 'flex' : 'hidden md:flex',
               )}
             >
               <div role="tablist" aria-label="تفاصيل التجربة" className="flex shrink-0 gap-1 border-b border-line px-3">
-                {TABS.map((t) => (
+                {tabs.map((t) => (
                   <button
                     key={t.id}
                     ref={(el) => {
@@ -165,14 +199,14 @@ export function DesignerPage() {
                 role="tabpanel"
                 id={`${baseId}-panel`}
                 aria-labelledby={`${baseId}-${tab}`}
-                className="nf-scroll min-h-0 flex-1 px-4 py-4 md:px-5"
+                className="nf-scroll min-h-0 flex-1 px-2 py-4 sm:px-4 md:px-5"
               >
                 {tab === 'quantities' ? (
                   <QuantitiesTab
                     experiment={experiment}
                     design={design}
                     stoich={stoich}
-                    onStockVolumeChange={(stockVolumeL) => setDesign({ ...design, stockVolumeL })}
+                    onStockVolumeChange={onStockVolumeChange}
                   />
                 ) : tab === 'protocol' ? (
                   <ProtocolView steps={steps} pending={outcome.pending} />

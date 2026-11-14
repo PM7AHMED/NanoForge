@@ -83,10 +83,11 @@ interface ProtocolViewProps {
 
 /** Vertical stepper: one short line per step; a click opens its details and expected result. */
 export function ProtocolView({ steps, pending = false, expandAll = false }: ProtocolViewProps) {
-  const [open, setOpen] = useState<number | null>(null);
+  const [open, setOpen] = useState<number | null>(0);
   const baseId = useId();
   return (
-    <ol className={cx('flex max-w-3xl flex-col transition-opacity', pending && 'opacity-70')}>
+    <div className={cx('grid gap-x-8 transition-opacity', !expandAll && 'xl:grid-cols-2', pending && 'opacity-70')}>
+    <ol className="flex min-w-0 flex-col">
       {steps.map((step, i) => {
         const isOpen = expandAll || open === i;
         const panelId = `${baseId}-${i}`;
@@ -145,7 +146,8 @@ export function ProtocolView({ steps, pending = false, expandAll = false }: Prot
               </button>
             )}
             {isOpen ? (
-              <div id={panelId} className="ps-10">
+              // Wide screens show the open step in the side column instead.
+              <div id={panelId} className={cx('ps-10', !expandAll && 'xl:hidden')}>
                 <StepBody step={step} />
               </div>
             ) : null}
@@ -153,5 +155,20 @@ export function ProtocolView({ steps, pending = false, expandAll = false }: Prot
         );
       })}
     </ol>
+    {expandAll ? null : (
+      <div className="hidden min-w-0 xl:block">
+        {open !== null && steps[open] ? (
+          <div className="flex flex-col gap-3 border-s border-line ps-8 pt-2">
+            <p className="text-base font-semibold text-ink">
+              <BidiText>{(steps[open] as ProtocolStep).title}</BidiText>
+            </p>
+            <StepBody step={steps[open] as ProtocolStep} />
+          </div>
+        ) : (
+          <p className="border-s border-line ps-8 pt-2 text-sm text-ink-muted">اختر خطوة لعرض تفاصيلها.</p>
+        )}
+      </div>
+    )}
+    </div>
   );
 }

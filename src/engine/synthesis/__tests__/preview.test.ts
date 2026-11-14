@@ -74,3 +74,23 @@ describe('model-limit warnings', () => {
     expect(s.warnings.map((w) => w.code)).toContain('pt-size-at-limit');
   });
 });
+
+describe('colour strip and peak width', () => {
+  it('the strip runs from t = 0 to the end, evenly in √t', () => {
+    const p = previewOutcome(defaultSimParams('ag-nabh4'));
+    expect(p.strip).toHaveLength(25);
+    expect(p.strip[0]!.t).toBe(0);
+    expect(p.strip.at(-1)!.t).toBe(30 * MIN);
+    expect(Math.sqrt(p.strip[1]!.t)).toBeCloseTo(Math.sqrt(30 * MIN) / 24, 9);
+  });
+
+  it('Au default: FWHM from the red side (2×HWHM); Ag default: full FWHM ≈ 87 nm', () => {
+    const au = previewOutcome(defaultSimParams('au-turkevich')).final;
+    expect(au.fwhmMethod).toBe('red-hwhm');
+    expect(au.fwhm).not.toBeNull();
+    const ag = previewOutcome(defaultSimParams('ag-nabh4')).final;
+    expect(ag.fwhmMethod).toBe('full');
+    expect(ag.fwhm!).toBeGreaterThan(84);
+    expect(ag.fwhm!).toBeLessThan(90);
+  });
+});

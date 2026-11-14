@@ -152,8 +152,12 @@ export const AU_MODEL = {
     rise: q(60, 's', SRC_CHOICE),
     /** Exponential fade after the end, s. */
     fade: q(60, 's', SRC_CHOICE),
-    /** Largest fraction of the reduced gold held in the transient aggregates. */
-    peakFraction: q(0.3, '1', SRC_CHOICE),
+    /**
+     * Largest fraction of the reduced gold held in the transient aggregates.
+     * 0.6 (was 0.3): at 0.3 the diluted sample only turns a deeper pink; 0.6
+     * gives the grey-purple seen at 1–4 min (docs/model.md §2.2).
+     */
+    peakFraction: q(0.6, '1', SRC_CHOICE),
   },
 };
 
@@ -257,6 +261,8 @@ export const PREVIEW = {
   progressFractions: { value: [0.25, 0.5, 0.75, 0.99], unit: '1', source: SRC_CHOICE, isApproximate: false },
   /** Window searched for the plasmon peak, nm (above the precursor bands at 262 and 313 nm). */
   peakSearchMin: q(350, 'nm', SRC_CHOICE, false),
+  /** Number of colour samples on the colour-over-time strip, spaced evenly in √t. */
+  stripSamples: q(25, '1', SRC_CHOICE, false),
 };
 
 export const VIEWS = {

@@ -1,6 +1,7 @@
 import { EXPERIMENTS } from '../../data/experiments';
 import { PREVIEW } from '../../data/synthesis';
-import { findLambdaMax, peakFwhm } from '../mie/peaks';
+import { peakWidth, type PeakWidthMethod } from '../analysis/peakWidth';
+import { findLambdaMax } from '../mie/peaks';
 import { flaskView, getColorAt, getSpectrumAt, stateAt, vialView } from './observe';
 import { simulate } from './simulate';
 import type { SimParams, SimulationResult, SimWarning, SynthesisStatus } from './types';
@@ -23,6 +24,15 @@ export interface OutcomeSample {
   lambdaMax: number | null;
   /** Width of that peak, nm; null when it cannot be measured. */
   fwhm: number | null;
+  /** How the width was obtained ('red-hwhm' = 2 × the red-side half width). */
+  fwhmMethod: PeakWidthMethod | null;
+}
+
+/** One point of the colour-over-time strip. */
+export interface StripSample {
+  t: number;
+  flaskHex: string;
+  vialHex: string;
 }
 
 export interface OutcomePreview {
@@ -35,6 +45,8 @@ export interface OutcomePreview {
   aliquots: OutcomeSample[];
   /** When the reductant has all been added; null for a one-shot addition. */
   additionEnd: OutcomeSample | null;
+  /** Colours from t = 0 to durationS, evenly spaced in √t (PREVIEW.stripSamples points). */
+  strip: StripSample[];
   warnings: SimWarning[];
 }
 
@@ -43,6 +55,7 @@ function sampleAt(sim: SimulationResult, t: number): OutcomeSample {
   const vial = vialView(sim);
   const spec = getSpectrumAt(sim, t, vial);
   const peak = findLambdaMax(spec.wl, spec.absorbance, PREVIEW.peakSearchMin.value, 900);
+  const width = peak ? peakWidth(spec.wl, spec.absorbance, peak.index, peak.wl) : null;
   return {
     t,
     X: s.X,
@@ -52,7 +65,8 @@ function sampleAt(sim: SimulationResult, t: number): OutcomeSample {
     flaskHex: getColorAt(sim, t, flaskView()).hex,
     vialHex: getColorAt(sim, t, vial).hex,
     lambdaMax: peak ? peak.wl : null,
-    fwhm: peak ? peakFwhm(spec.wl, spec.absorbance, peak.index) : null,
+    fwhm: width ? width.fwhm : null,
+    fwhmMethod: width ? width.method : null,
   };
 }
 
@@ -83,6 +97,13 @@ export function previewOutcome(params: SimParams): OutcomePreview {
   const every = exp.aliquotInterval.value;
   for (let t = every; t <= end + 1e-9; t += every) aliquotTimes.push(t);
 
+  const n = Math.max(2, Math.round(PREVIEW.stripSamples.value));
+  const vial = vialView(sim);
+  const strip: StripSample[] = Array.from({ length: n }, (_, i) => {
+    const t = end * (i / (n - 1)) ** 2;
+    return { t, flaskHex: getColorAt(sim, t, flaskView()).hex, vialHex: getColorAt(sim, t, vial).hex };
+  });
+
   const tAdd = reductantAdditionTime(params);
   return {
     experimentId: params.experimentId,
@@ -90,6 +111,7 @@ export function previewOutcome(params: SimParams): OutcomePreview {
     progression: progressTimes.map((t) => sampleAt(sim, t)),
     aliquots: aliquotTimes.map((t) => sampleAt(sim, t)),
     additionEnd: tAdd > 0 ? sampleAt(sim, Math.min(tAdd, end)) : null,
+    strip,
     warnings: sim.warnings,
   };
 }

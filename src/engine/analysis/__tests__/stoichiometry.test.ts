@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { REAGENTS } from '../../../data/reagents';
 import { defaultSimParams } from '../../synthesis';
-import { computeStoichiometry, stockMassMg } from '../stoichiometry';
+import { computeStoichiometry, defaultStockVolume, stockMassMg } from '../stoichiometry';
 
 const mL = (v: number) => v * 1e-3;
 const mM = (c: number) => c * 1e-3;
@@ -68,7 +68,28 @@ describe('computeStoichiometry', () => {
     expect(s.stocks.find((x) => x.reagentId === 'NaBH4')!.insufficient).toBe(false);
   });
 
+  it('default stock: smallest standard flask holding 1.2 × the volume used', () => {
+    expect(defaultStockVolume(mL(100))).toBeCloseTo(mL(250), 12);
+    expect(defaultStockVolume(mL(50))).toBeCloseTo(mL(100), 12);
+    expect(defaultStockVolume(mL(25))).toBeCloseTo(mL(50), 12);
+    expect(defaultStockVolume(mL(20))).toBeCloseTo(mL(25), 12);
+    expect(defaultStockVolume(mL(2))).toBeCloseTo(mL(10), 12);
+    expect(defaultStockVolume(mL(1000))).toBeCloseTo(mL(500), 12);
+  });
+
+  it('per-reagent stock volumes: set ones are used, the rest take the default flask', () => {
+    const s = computeStoichiometry(defaultSimParams('ag-nabh4'), { AgNO3: mL(100) });
+    const ag = s.stocks.find((x) => x.reagentId === 'AgNO3')!;
+    expect(ag.stockVolumeAuto).toBe(false);
+    expect(ag.massMg.toFixed(2)).toBe('20.38');
+    const nabh4 = s.stocks.find((x) => x.reagentId === 'NaBH4')!;
+    expect(nabh4.stockVolumeAuto).toBe(true);
+    expect(nabh4.stockVolume).toBeCloseTo(mL(50), 12);
+    expect(computeStoichiometry(defaultSimParams('ag-nabh4')).stocks.every((x) => x.stockVolumeAuto)).toBe(true);
+  });
+
   it('rejects a zero stock volume or no precursor', () => {
+    expect(() => computeStoichiometry(defaultSimParams('ag-nabh4'), { MSA: 0 })).toThrow(RangeError);
     expect(() => computeStoichiometry(defaultSimParams('ag-nabh4'), 0)).toThrow(RangeError);
     const p = defaultSimParams('ag-nabh4');
     p.reagents.AgNO3!.volume = 0;

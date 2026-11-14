@@ -1,4 +1,4 @@
-import { EXPERIMENTS, type ReagentRole } from '../../data/experiments';
+import { EXPERIMENTS, STOCK_SIZING, type ReagentRole } from '../../data/experiments';
 import { METALS, type MetalId } from '../../data/metals';
 import { REAGENTS, type ReagentId } from '../../data/reagents';
 import { ELECTRON_BALANCE } from '../../data/synthesis';
@@ -19,6 +19,21 @@ export function stockMassMg(concentration: number, stockVolumeL: number, molarMa
   return concentration * stockVolumeL * molarMass * 1e3;
 }
 
+/**
+ * Default stock volume for a reagent, L: the smallest standard volumetric
+ * flask holding at least headroom × the volume used (the largest flask if
+ * none does).
+ */
+export function defaultStockVolume(volumeUsedL: number): number {
+  if (!(volumeUsedL >= 0)) throw new RangeError('volume must be ≥ 0');
+  const flasks = STOCK_SIZING.flasks.value;
+  const need = volumeUsedL * STOCK_SIZING.headroom.value;
+  return flasks.find((f) => f >= need * (1 - 1e-9)) ?? (flasks[flasks.length - 1] as number);
+}
+
+/** Stock volume per reagent, L; a reagent left out gets defaultStockVolume(). */
+export type StockVolumes = Partial<Record<ReagentId, number>>;
+
 export interface StockSolution {
   reagentId: ReagentId;
   role: ReagentRole;
@@ -26,6 +41,8 @@ export interface StockSolution {
   concentration: number;
   /** Volume of stock prepared, L. */
   stockVolume: number;
+  /** True when stockVolume is the default flask (not set by the user). */
+  stockVolumeAuto: boolean;
   /** Molar mass of the form weighed, g/mol. */
   molarMass: number;
   /** Mass to weigh, mg. */
@@ -75,11 +92,14 @@ export interface Stoichiometry {
 const isReducer = (role: ReagentRole) => role === 'reducer' || role === 'reducer-stabilizer';
 const isStabilizer = (role: ReagentRole) => role === 'stabilizer' || role === 'reducer-stabilizer';
 
-/** Every quantity of the design. `stockVolumeL` is the volume of each stock solution, L. */
-export function computeStoichiometry(params: SimParams, stockVolumeL: number): Stoichiometry {
+/**
+ * Every quantity of the design. `stock` is one volume for every stock
+ * solution (L), or a volume per reagent where missing ones take the default flask.
+ */
+export function computeStoichiometry(params: SimParams, stock: number | StockVolumes = {}): Stoichiometry {
   const exp = EXPERIMENTS[params.experimentId];
   if (!exp) throw new Error(`unknown experiment ${params.experimentId}`);
-  if (!(stockVolumeL > 0)) throw new RangeError('stock volume must be > 0');
+  if (typeof stock === 'number' && !(stock > 0)) throw new RangeError('stock volume must be > 0');
 
   const steps = exp.steps.map((step) => {
     const a = params.reagents[step.reagentId];
@@ -92,11 +112,15 @@ export function computeStoichiometry(params: SimParams, stockVolumeL: number): S
 
   const stocks: StockSolution[] = steps.map(({ step, amount }) => {
     const molarMass = REAGENTS[step.reagentId].molarMass.value;
+    const set = typeof stock === 'number' ? stock : stock[step.reagentId];
+    if (set !== undefined && !(set > 0)) throw new RangeError(`${step.reagentId}: stock volume must be > 0`);
+    const stockVolumeL = set ?? defaultStockVolume(amount.volume);
     return {
       reagentId: step.reagentId,
       role: step.role,
       concentration: amount.concentration,
       stockVolume: stockVolumeL,
+      stockVolumeAuto: set === undefined,
       molarMass,
       massMg: stockMassMg(amount.concentration, stockVolumeL, molarMass),
       volumeUsed: amount.volume,

@@ -209,9 +209,9 @@ export function ParamsSidebar({ experiment, design, onChange, className }: Param
         <h2 id={`${baseId}-h`} className="text-base font-semibold">
           المتغيرات
         </h2>
-        <p className="flex items-center gap-2 text-sm text-ink-muted">
+        <p className="text-sm leading-relaxed text-ink-muted">
           <BidiText>{experiment.methodAr}</BidiText>
-          {experiment.isApproximate ? <ApproxBadge compact /> : null}
+          {experiment.isApproximate ? <ApproxBadge compact className="ms-2 align-middle" /> : null}
         </p>
       </div>
       <div className="nf-scroll min-h-0 flex-1 px-4">
@@ -250,7 +250,9 @@ export function ParamsSidebar({ experiment, design, onChange, className }: Param
           hint="Conditions"
           summary={[
             fmtParam(design.temperatureK, experiment.temperature),
-            ...timed.map((s) => fmtParam(amount(s).additionTime, s.additionTime as Param)),
+            ...timed.map((s) =>
+              amount(s).additionTime > 0 ? fmtParam(amount(s).additionTime, s.additionTime as Param) : 'دفعة واحدة',
+            ),
           ].join(' · ')}
         >
           <ParamControl

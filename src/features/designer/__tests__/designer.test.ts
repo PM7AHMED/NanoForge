@@ -8,7 +8,7 @@ import { designBanners } from '../warnings';
 
 function run(design: Design) {
   const params = designToSimParams(design);
-  const stoich = computeStoichiometry(params, design.stockVolumeL);
+  const stoich = computeStoichiometry(params, design.stockVolumes);
   const preview = previewOutcome(params);
   return { stoich, preview, banners: designBanners(stoich, preview), steps: buildProtocol(design, stoich, preview) };
 }
@@ -33,7 +33,7 @@ describe('designer warnings', () => {
   it('flags out-of-calibration values and a stock solution that is too small', () => {
     const d = defaultDesign('pt-nabh4');
     d.temperatureK += 20;
-    d.stockVolumeL = 0.01;
+    d.stockVolumes = { H2PtCl6: 0.01 };
     const keys = run(d).banners.map((b) => b.key);
     expect(keys).toContain('temperature-not-modelled');
     expect(keys).toContain('stock-H2PtCl6');
@@ -81,7 +81,7 @@ describe('protocol', () => {
 
   it('without a preview yet, the expected results say they are being computed', () => {
     const d = defaultDesign('ag-nabh4');
-    const stoich = computeStoichiometry(designToSimParams(d), d.stockVolumeL);
+    const stoich = computeStoichiometry(designToSimParams(d), d.stockVolumes);
     const steps = buildProtocol(d, stoich, null);
     expect(steps[2]!.expected[0]).toContain('جارٍ');
     expect(steps[4]!.vials).toBeUndefined();

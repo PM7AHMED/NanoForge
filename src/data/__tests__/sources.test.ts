@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CIE_1931_2DEG, CIE_D65, CIELAB, SRGB } from '../color';
 import { CONSTANTS } from '../constants';
 import { DAMPING_A, DRUDE } from '../drude';
-import { EXPERIMENTS, STOCK_VOLUME } from '../experiments';
+import { EXPERIMENTS, STOCK_SIZING } from '../experiments';
 import { WATER } from '../medium';
 import { METALS } from '../metals';
 import { REAGENT_IDS, REAGENTS } from '../reagents';
@@ -67,7 +67,7 @@ describe('every value in the data files has a source', () => {
     ['SIMULATION', SIMULATION],
     ['VIEWS', VIEWS],
     ['PREVIEW', PREVIEW],
-    ['STOCK_VOLUME', STOCK_VOLUME],
+    ['STOCK_SIZING', STOCK_SIZING],
     ['PPE', PPE],
     ['WASTE', WASTE],
     ['SRGB', SRGB],

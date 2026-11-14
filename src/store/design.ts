@@ -1,4 +1,4 @@
-import { EXPERIMENTS, isExperimentId, STOCK_VOLUME, type ExperimentId } from '../data/experiments';
+import { EXPERIMENTS, isExperimentId, STOCK_SIZING, type ExperimentId } from '../data/experiments';
 import type { ReagentId } from '../data/reagents';
 import type { Param } from '../data/types';
 import { defaultSimParams, type ReagentAmount, type SimParams } from '../engine/synthesis';
@@ -13,8 +13,11 @@ export interface Design {
   reagents: Partial<Record<ReagentId, ReagentAmount>>;
   /** Reaction temperature, K. */
   temperatureK: number;
-  /** Volume of each stock solution prepared, L. */
-  stockVolumeL: number;
+  /**
+   * Stock volume chosen per reagent, L (a standard flask). A reagent left out
+   * uses the default flask for the volume the synthesis needs.
+   */
+  stockVolumes: Partial<Record<ReagentId, number>>;
 }
 
 export function defaultDesign(experimentId: ExperimentId): Design {
@@ -23,7 +26,7 @@ export function defaultDesign(experimentId: ExperimentId): Design {
     experimentId,
     reagents: p.reagents,
     temperatureK: p.temperatureK,
-    stockVolumeL: STOCK_VOLUME.default,
+    stockVolumes: {},
   };
 }
 
@@ -41,6 +44,19 @@ const fit = (value: unknown, param: Param, fallback: number): number =>
   typeof value === 'number' && Number.isFinite(value)
     ? snapToStep(value, param.min, param.max, param.step)
     : fallback;
+
+/** Keeps only stock volumes that are one of the standard flasks. */
+function sanitizeStockVolumes(raw: unknown, ids: ReagentId[]): Design['stockVolumes'] {
+  const out: Design['stockVolumes'] = {};
+  if (raw === null || typeof raw !== 'object') return out;
+  const r = raw as Record<string, unknown>;
+  const flasks = STOCK_SIZING.flasks.value;
+  for (const id of ids) {
+    const v = r[id];
+    if (typeof v === 'number' && flasks.some((f) => Math.abs(f - v) < 1e-9)) out[id] = v;
+  }
+  return out;
+}
 
 /**
  * Reads a design from untrusted data (localStorage). Missing or invalid
@@ -69,6 +85,6 @@ export function sanitizeDesign(raw: unknown): Design | null {
     experimentId: exp.id,
     reagents,
     temperatureK: fit(r.temperatureK, exp.temperature, base.temperatureK),
-    stockVolumeL: fit(r.stockVolumeL, STOCK_VOLUME, base.stockVolumeL),
+    stockVolumes: sanitizeStockVolumes(r.stockVolumes, exp.steps.map((s) => s.reagentId)),
   };
 }
