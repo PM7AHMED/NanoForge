@@ -98,3 +98,19 @@ export function liquidOpacity(meanAbsorbance: number): number {
   const stopped = 1 - Math.pow(10, -a);
   return LIQUID_OPACITY.floor + (LIQUID_OPACITY.ceiling - LIQUID_OPACITY.floor) * stopped;
 }
+
+/** Below this mean absorbance the liquid is treated as clear water. */
+export const MIN_ABSORBANCE = 0.01;
+
+/**
+ * Attenuation distance for the liquid's transmission material. three.js
+ * attenuates light as attenuationColor^(d / attenuationDistance), which is
+ * Beer–Lambert per colour channel. With attenuationDistance = L / A, light
+ * crossing the flask (path L) reaches the given colour when A = 1, the colour
+ * deepens as A grows (shorter distance) and fades to clear as A → 0.
+ * `pathLength` and the result share one unit (scene cm).
+ */
+export function attenuationDistance(meanAbsorbance: number, pathLength: number): number {
+  const a = Number.isFinite(meanAbsorbance) ? meanAbsorbance : 0;
+  return pathLength / Math.max(MIN_ABSORBANCE, a);
+}

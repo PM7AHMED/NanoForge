@@ -6,13 +6,15 @@ import type { ToolInfo } from '../tools';
 
 interface HoverToolProps {
   info: ToolInfo;
-  /** Where the card sits, in the group's local space. */
+  /** The card's near edge, in the group's local space: beside the object, away from the flask. */
   anchor: [number, number, number];
+  /** Which way the card extends from the anchor on screen. */
+  side: 'left' | 'right';
   children: ReactNode;
 }
 
-/** Shows a small card with the tool's Arabic name and purpose while the pointer is over it. */
-export function HoverTool({ info, anchor, children }: HoverToolProps) {
+/** Shows a small card with the tool's Arabic name and purpose beside it while the pointer is over it. */
+export function HoverTool({ info, anchor, side, children }: HoverToolProps) {
   const [hovered, setHovered] = useState(false);
   useEffect(() => {
     if (!hovered) return;
@@ -29,7 +31,18 @@ export function HoverTool({ info, anchor, children }: HoverToolProps) {
     <group onPointerOver={over} onPointerOut={() => setHovered(false)}>
       {children}
       {hovered ? (
-        <Html position={anchor} center zIndexRange={[30, 20]} style={{ pointerEvents: 'none' }}>
+        <Html
+          position={anchor}
+          zIndexRange={[30, 20]}
+          style={{
+            pointerEvents: 'none',
+            // The page is RTL: without an explicit left edge the box would hang leftwards from the anchor.
+            left: 0,
+            top: 0,
+            // Anchored by its near edge so the card grows away from the object it describes.
+            transform: side === 'right' ? 'translate(14px, -50%)' : 'translate(calc(-100% - 14px), -50%)',
+          }}
+        >
           <div
             dir="rtl"
             className="w-60 rounded-control border border-line bg-bg-raised/95 px-3 py-2 text-start shadow-panel backdrop-blur-glass"

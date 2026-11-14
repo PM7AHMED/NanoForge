@@ -1,9 +1,27 @@
 import { OrbitControls } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
-import { useEffect, useRef } from 'react';
-import { Vector3 } from 'three';
+import { useEffect, useLayoutEffect, useRef } from 'react';
+import { Vector3, type PerspectiveCamera } from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
-import { cameraPose, type CameraCommand } from './layout';
+import { cameraPose, FRAMING, type CameraCommand } from './layout';
+
+/**
+ * Shifts the image so the camera's target (the flask) sits on a
+ * rule-of-thirds point instead of the centre, without moving the orbit
+ * pivot. Phones keep the flask centred.
+ */
+function Framing() {
+  const camera = useThree((s) => s.camera) as PerspectiveCamera;
+  const size = useThree((s) => s.size);
+  const invalidate = useThree((s) => s.invalidate);
+  useLayoutEffect(() => {
+    const { width: w, height: h } = size;
+    if (w >= 768) camera.setViewOffset(w, h, (0.5 - FRAMING.x) * w, (0.5 - FRAMING.y) * h, w, h);
+    else camera.clearViewOffset();
+    invalidate();
+  }, [camera, size, invalidate]);
+  return null;
+}
 
 interface CameraRigProps {
   command: CameraCommand | null;
@@ -47,15 +65,19 @@ export function CameraRig({ command, flaskHeight, plateTop }: CameraRigProps) {
 
   const initial = cameraPose('overview', flaskHeight, plateTop);
   return (
-    <OrbitControls
+    <>
+      <Framing />
+      <OrbitControls
       ref={controls}
       makeDefault
       target={initial.target}
       enableDamping
       dampingFactor={0.12}
       enablePan={false}
-      minDistance={14}
-      maxDistance={120}
+      // Lowers the resolution while the camera moves (AdaptiveDpr).
+      regress
+      minDistance={12}
+      maxDistance={140}
       minPolarAngle={0.25}
       maxPolarAngle={1.42}
       minAzimuthAngle={-1.25}
@@ -64,6 +86,7 @@ export function CameraRig({ command, flaskHeight, plateTop }: CameraRigProps) {
       onStart={() => {
         goal.current = null;
       }}
-    />
+      />
+    </>
   );
 }

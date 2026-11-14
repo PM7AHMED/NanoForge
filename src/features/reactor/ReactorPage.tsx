@@ -94,7 +94,7 @@ export function ReactorPage() {
               setup={setup}
               volumeL={volumeL}
               liquidHex={liquidHex}
-              liquidOpacity={opacity}
+              liquidAbsorbance={absorbance}
               running={running}
               camera={camera}
               onContextLost={() =>

@@ -1,25 +1,38 @@
+import { RoundedBox } from '@react-three/drei';
 import { useMemo } from 'react';
-import { CylinderGeometry, Vector3 } from 'three';
-import { GlassMaterial } from './Flask';
-import { RACK, SCENE_COLORS, STAND } from './layout';
+import { Vector3 } from 'three';
+import { Glass } from './Glass';
+import { BURETTE, PIPETTE, RACK, SCENE_COLORS, STAND } from './layout';
 
-/** Retort stand: base plate and rod. */
+/** Brushed stainless steel. */
+function Steel() {
+  return <meshPhysicalMaterial color={SCENE_COLORS.steel} metalness={1} roughness={0.3} anisotropy={0.6} />;
+}
+
+/** Retort stand: painted cast-iron base and a brushed steel rod. */
 export function Stand() {
+  const { base } = STAND;
   return (
     <group position={[STAND.x, 0, STAND.z]}>
-      <mesh position={[0, 0.5, 4]} castShadow>
-        <boxGeometry args={[12, 1, 18]} />
-        <meshStandardMaterial color="#2b3443" roughness={0.6} metalness={0.2} />
-      </mesh>
+      <RoundedBox
+        args={[base.width, base.height, base.depth]}
+        radius={0.35}
+        smoothness={3}
+        position={[0, base.height / 2, base.depth / 2 - 4]}
+        castShadow
+        receiveShadow
+      >
+        <meshPhysicalMaterial color={SCENE_COLORS.castIron} roughness={0.55} metalness={0.3} clearcoat={0.2} />
+      </RoundedBox>
       <mesh position={[0, STAND.rodHeight / 2, 0]} castShadow>
-        <cylinderGeometry args={[STAND.rodRadius, STAND.rodRadius, STAND.rodHeight, 12]} />
-        <meshStandardMaterial color={SCENE_COLORS.metal} roughness={0.3} metalness={0.8} />
+        <cylinderGeometry args={[STAND.rodRadius, STAND.rodRadius, STAND.rodHeight, 24]} />
+        <Steel />
       </mesh>
     </group>
   );
 }
 
-/** A clamp from the stand rod to the tool at (x, y, z), holding it by a short jaw. */
+/** A clamp from the stand rod to the tool at (x, y, z): boss head, steel arm and rubber-lined jaw. */
 export function Clamp({ to }: { to: [number, number, number] }) {
   const [x, y, z] = to;
   const from = new Vector3(STAND.x, y, STAND.z);
@@ -29,23 +42,25 @@ export function Clamp({ to }: { to: [number, number, number] }) {
   const angle = Math.atan2(end.z - from.z, end.x - from.x);
   return (
     <group>
-      <mesh position={[STAND.x, y, STAND.z]}>
-        <boxGeometry args={[1.6, 1.6, 1.6]} />
-        <meshStandardMaterial color="#39424f" roughness={0.5} metalness={0.4} />
+      <RoundedBox args={[2.2, 2.2, 2.2]} radius={0.3} smoothness={3} position={[STAND.x, y, STAND.z]} castShadow>
+        <meshPhysicalMaterial color="#39424f" roughness={0.45} metalness={0.6} />
+      </RoundedBox>
+      <mesh position={[STAND.x, y, STAND.z + 1.6]} rotation={[Math.PI / 2, 0, 0]}>
+        <cylinderGeometry args={[0.35, 0.35, 1.4, 12]} />
+        <Steel />
       </mesh>
-      <mesh position={mid} rotation={[0, -angle, Math.PI / 2]}>
-        <cylinderGeometry args={[0.28, 0.28, len, 8]} />
-        <meshStandardMaterial color={SCENE_COLORS.metal} roughness={0.3} metalness={0.8} />
+      <mesh position={mid} rotation={[0, -angle, Math.PI / 2]} castShadow>
+        <cylinderGeometry args={[0.32, 0.32, len, 16]} />
+        <Steel />
       </mesh>
-      <mesh position={[x, y, z]}>
-        <boxGeometry args={[1.9, 1.1, 1.9]} />
-        <meshStandardMaterial color="#c9472f" roughness={0.6} />
-      </mesh>
+      <RoundedBox args={[2.2, 1.3, 2.2]} radius={0.25} smoothness={3} position={[x, y, z]} castShadow>
+        <meshPhysicalMaterial color="#b8412b" roughness={0.65} />
+      </RoundedBox>
     </group>
   );
 }
 
-/** Graduation ticks on a vertical tube: thin dark rings every `every` cm. */
+/** Graduation ticks on a vertical tube: thin enamel rings every `every` cm. */
 function Ticks({ radius, from, to, every }: { radius: number; from: number; to: number; every: number }) {
   const ys = useMemo(() => {
     const out: number[] = [];
@@ -69,47 +84,42 @@ function Column({ radius, from, to }: { radius: number; from: number; to: number
   return (
     <mesh position={[0, (from + to) / 2, 0]} renderOrder={1}>
       <cylinderGeometry args={[radius, radius, to - from, 16]} />
-      <meshStandardMaterial color="#cfe3ff" transparent opacity={0.28} depthWrite={false} roughness={0.1} />
+      <meshPhysicalMaterial color="#ffffff" transmission={1} roughness={0.05} ior={1.333} thickness={radius * 2} attenuationColor="#e6f0ff" attenuationDistance={20} />
     </mesh>
   );
 }
 
-const BURETTE = { radius: 0.62, length: 46, fill: 0.88 } as const;
-
-/** Burette for NaBH₄: graduated tube, PTFE stopcock and a drawn tip. Origin: the tip. */
+/** 50 mL burette for NaBH₄: graduated tube, PTFE stopcock and a drawn tip. Origin: the tip. */
 export function Burette() {
-  const tip = useMemo(() => new CylinderGeometry(0.62 * 0.45, 0.08, 3, 12), []);
   const tubeBottom = 4.2;
   const tubeTop = tubeBottom + BURETTE.length;
   return (
     <group>
-      <mesh geometry={tip} position={[0, 1.5, 0]}>
-        <GlassMaterial thickness={0.2} />
+      <mesh position={[0, 1.5, 0]}>
+        <cylinderGeometry args={[BURETTE.radius * 0.45, 0.08, 3, 16]} />
+        <Glass kind="cheap" thickness={0.2} />
       </mesh>
       {/* Stopcock: barrel, PTFE key and handle */}
       <mesh position={[0, 3.4, 0]}>
-        <cylinderGeometry args={[0.5, 0.5, 1.8, 12]} />
-        <GlassMaterial thickness={0.3} />
+        <cylinderGeometry args={[0.5, 0.5, 1.8, 16]} />
+        <Glass kind="cheap" thickness={0.3} />
       </mesh>
       <mesh position={[0, 3.4, 0]} rotation={[0, 0, Math.PI / 2]}>
-        <cylinderGeometry args={[0.32, 0.26, 2.6, 12]} />
-        <meshStandardMaterial color={SCENE_COLORS.ptfe} roughness={0.5} />
+        <cylinderGeometry args={[0.32, 0.26, 2.6, 16]} />
+        <meshPhysicalMaterial color={SCENE_COLORS.ptfe} roughness={0.5} />
       </mesh>
-      <mesh position={[1.6, 3.4, 0]}>
-        <boxGeometry args={[0.5, 1.6, 0.35]} />
-        <meshStandardMaterial color={SCENE_COLORS.ptfe} roughness={0.5} />
-      </mesh>
-      <Column radius={BURETTE.radius * 0.82} from={tubeBottom} to={tubeBottom + BURETTE.length * BURETTE.fill} />
+      <RoundedBox args={[0.5, 1.6, 0.35]} radius={0.12} smoothness={2} position={[1.6, 3.4, 0]}>
+        <meshPhysicalMaterial color={SCENE_COLORS.ptfe} roughness={0.5} />
+      </RoundedBox>
+      <Column radius={BURETTE.radius * 0.8} from={tubeBottom} to={tubeBottom + BURETTE.length * BURETTE.fill} />
       <mesh position={[0, (tubeBottom + tubeTop) / 2, 0]} renderOrder={3}>
-        <cylinderGeometry args={[BURETTE.radius, BURETTE.radius, BURETTE.length, 20, 1, true]} />
-        <GlassMaterial thickness={0.2} />
+        <cylinderGeometry args={[BURETTE.radius, BURETTE.radius, BURETTE.length, 24, 1, true]} />
+        <Glass kind="tool" thickness={0.2} />
       </mesh>
-      <Ticks radius={BURETTE.radius} from={tubeBottom + 3} to={tubeTop - 3} every={1} />
+      <Ticks radius={BURETTE.radius} from={tubeBottom + 4} to={tubeTop - 6} every={1} />
     </group>
   );
 }
-
-const PIPETTE = { radius: 0.42, length: 30 } as const;
 
 /** Graduated pipette for the citrate, with a rubber bulb on top. Origin: the tip. */
 export function Pipette() {
@@ -118,23 +128,23 @@ export function Pipette() {
   return (
     <group>
       <mesh position={[0, tipLen / 2, 0]}>
-        <cylinderGeometry args={[PIPETTE.radius, 0.07, tipLen, 12]} />
-        <GlassMaterial thickness={0.2} />
+        <cylinderGeometry args={[PIPETTE.radius, 0.07, tipLen, 16]} />
+        <Glass kind="cheap" thickness={0.2} />
       </mesh>
-      <Column radius={PIPETTE.radius * 0.75} from={tipLen} to={tipLen + 10} />
+      <Column radius={PIPETTE.radius * 0.72} from={tipLen} to={tipLen + 10} />
       <mesh position={[0, tipLen + PIPETTE.length / 2, 0]} renderOrder={3}>
-        <cylinderGeometry args={[PIPETTE.radius, PIPETTE.radius, PIPETTE.length, 16, 1, true]} />
-        <GlassMaterial thickness={0.2} />
+        <cylinderGeometry args={[PIPETTE.radius, PIPETTE.radius, PIPETTE.length, 20, 1, true]} />
+        <Glass kind="tool" thickness={0.2} />
       </mesh>
       <Ticks radius={PIPETTE.radius} from={tipLen + 1} to={top - 6} every={1} />
       {/* Pipette bulb */}
       <mesh position={[0, top + 1.2, 0]}>
-        <cylinderGeometry args={[0.55, 0.55, 2.4, 12]} />
-        <meshStandardMaterial color={SCENE_COLORS.bulb} roughness={0.7} />
+        <cylinderGeometry args={[0.55, 0.55, 2.4, 16]} />
+        <meshPhysicalMaterial color={SCENE_COLORS.bulb} roughness={0.55} sheen={0.4} />
       </mesh>
       <mesh position={[0, top + 4.2, 0]} castShadow>
-        <sphereGeometry args={[2.1, 18, 14]} />
-        <meshStandardMaterial color={SCENE_COLORS.bulb} roughness={0.7} />
+        <sphereGeometry args={[2.1, 24, 18]} />
+        <meshPhysicalMaterial color={SCENE_COLORS.bulb} roughness={0.55} sheen={0.4} />
       </mesh>
     </group>
   );
@@ -147,21 +157,20 @@ export function VialRack({ count }: { count: number }) {
   const vialR = Math.min(0.95, pitch * 0.38);
   return (
     <group position={[RACK.x, 0, RACK.z]}>
-      <mesh position={[0, RACK.height / 2, 0]} castShadow>
-        <boxGeometry args={[RACK.width, RACK.height, RACK.depth]} />
-        <meshStandardMaterial color="#e7eaee" roughness={0.6} />
-      </mesh>
+      <RoundedBox args={[RACK.width, RACK.height, RACK.depth]} radius={0.3} smoothness={3} position={[0, RACK.height / 2, 0]} castShadow receiveShadow>
+        <meshPhysicalMaterial color="#e7eaee" roughness={0.6} />
+      </RoundedBox>
       {Array.from({ length: n }, (_, i) => {
         const x = -RACK.width / 2 + 1 + pitch * (i + 0.5);
         return (
           <group key={i} position={[x, RACK.height - 1.6, 0]}>
             <mesh position={[0, 2.6, 0]} renderOrder={3}>
-              <cylinderGeometry args={[vialR, vialR, 5.2, 16, 1, true]} />
-              <GlassMaterial thickness={0.15} />
+              <cylinderGeometry args={[vialR, vialR, 5.2, 20, 1, true]} />
+              <Glass kind="cheap" thickness={0.15} />
             </mesh>
-            <mesh position={[0, 5.5, 0]}>
-              <cylinderGeometry args={[vialR * 1.05, vialR * 1.05, 0.9, 16]} />
-              <meshStandardMaterial color="#2f3a4a" roughness={0.6} />
+            <mesh position={[0, 5.5, 0]} castShadow>
+              <cylinderGeometry args={[vialR * 1.05, vialR * 1.05, 0.9, 20]} />
+              <meshPhysicalMaterial color="#2f3a4a" roughness={0.6} />
             </mesh>
           </group>
         );

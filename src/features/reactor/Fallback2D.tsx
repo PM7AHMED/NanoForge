@@ -65,12 +65,15 @@ export function Fallback2D({ setup, volumeL, liquidHex, liquidOpacity, reasonAr 
 
         {/* Stand and clamp */}
         <rect x={STAND.x - 6} y={-1} width={12} height={1} fill="#2b3443" />
-        <rect x={STAND.x - STAND.rodRadius} y={Y(STAND.rodHeight)} width={STAND.rodRadius * 2} height={STAND.rodHeight} fill={SCENE_COLORS.metal} />
-        <rect x={STAND.x} y={Y(clampY) - 0.3} width={-STAND.x} height={0.6} fill={SCENE_COLORS.metal} />
+        <rect x={STAND.x - STAND.rodRadius} y={Y(STAND.rodHeight)} width={STAND.rodRadius * 2} height={STAND.rodHeight} fill={SCENE_COLORS.steel} />
+        <rect x={STAND.x} y={Y(clampY) - 0.3} width={-STAND.x} height={0.6} fill={SCENE_COLORS.steel} />
         <rect x={-1} y={Y(clampY) - 0.55} width={2} height={1.1} fill="#c9472f" />
 
         {/* Hot plate */}
-        <rect x={-HOTPLATE.width / 2} y={Y(HOTPLATE.height)} width={HOTPLATE.width} height={HOTPLATE.height} rx={0.8} fill={SCENE_COLORS.hotplateBody} />
+        <rect x={-HOTPLATE.width / 2} y={Y(HOTPLATE.feet + HOTPLATE.height)} width={HOTPLATE.width} height={HOTPLATE.height} rx={0.8} fill={SCENE_COLORS.hotplateBody} />
+        {[-1, 1].map((sx) => (
+          <rect key={sx} x={sx * (HOTPLATE.width / 2 - 2) - 1} y={Y(HOTPLATE.feet)} width={2} height={HOTPLATE.feet} fill={SCENE_COLORS.rubber} />
+        ))}
         <rect x={-HOTPLATE.plate.size / 2} y={Y(PLATE_TOP)} width={HOTPLATE.plate.size} height={HOTPLATE.plate.thickness} fill={SCENE_COLORS.plate} />
         {setup.heat > 0 ? (
           <>
@@ -78,15 +81,15 @@ export function Fallback2D({ setup, volumeL, liquidHex, liquidOpacity, reasonAr 
             <rect x={-HOTPLATE.plate.size / 2} y={Y(PLATE_TOP + 5)} width={HOTPLATE.plate.size} height={5} fill="url(#nf-glow)" />
           </>
         ) : null}
-        <rect x={-5.5} y={Y(HOTPLATE.height * 0.62 + 1.3)} width={11} height={2.6} rx={0.3} fill={SCENE_COLORS.display} />
-        <text x={-2.7} y={Y(HOTPLATE.height * 0.62) + 0.3} fontSize={0.85} fill={SCENE_COLORS.tempLed} textAnchor="middle" className="nf-num" direction="ltr">
+        <rect x={-5.5} y={Y((HOTPLATE.feet + HOTPLATE.height * 0.62) + 1.3)} width={11} height={2.6} rx={0.3} fill={SCENE_COLORS.display} />
+        <text x={-2.7} y={Y((HOTPLATE.feet + HOTPLATE.height * 0.62)) + 0.3} fontSize={0.85} fill={SCENE_COLORS.tempLed} textAnchor="middle" className="nf-num" direction="ltr">
           {`${formatNumber(toDisplay(setup.temperatureK, '°C'), 1, 1)} °C`}
         </text>
-        <text x={2.9} y={Y(HOTPLATE.height * 0.62) + 0.3} fontSize={0.85} fill={SCENE_COLORS.rpmLed} textAnchor="middle" className="nf-num" direction="ltr">
+        <text x={2.9} y={Y((HOTPLATE.feet + HOTPLATE.height * 0.62)) + 0.3} fontSize={0.85} fill={SCENE_COLORS.rpmLed} textAnchor="middle" className="nf-num" direction="ltr">
           {`${formatNumber(setup.stirRpm, 0)} rpm`}
         </text>
         {[-4.6, 4.6].map((x) => (
-          <circle key={x} cx={x} cy={Y(HOTPLATE.height * 0.25)} r={1.1} fill="#2a3240" />
+          <circle key={x} cx={x} cy={Y(HOTPLATE.feet + HOTPLATE.height * 0.28)} r={1.1} fill="#2a3240" />
         ))}
 
         {/* Flask: liquid, stir bar, glass, graduations */}
