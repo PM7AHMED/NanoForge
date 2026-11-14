@@ -25,6 +25,10 @@ export default {
         danger: token('--nf-danger'),
         ok: token('--nf-ok'),
       },
+      // Type scale (CLAUDE.md, UI layout rules): 12 xs / 14 sm / 16 base / 20 xl / 28 title.
+      fontSize: {
+        title: ['1.75rem', { lineHeight: '1.3' }],
+      },
       fontFamily: {
         sans: ['var(--nf-font-sans)'],
         mono: ['var(--nf-font-mono)'],

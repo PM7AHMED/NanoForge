@@ -33,8 +33,21 @@ export function Badge({ tone = 'neutral', children, className }: BadgeProps) {
   );
 }
 
-/** Marks a value that is approximate or calibrated (CLAUDE.md rule 2). */
-export function ApproxBadge({ className }: { className?: string }) {
+/**
+ * Marks a value that is approximate or calibrated (CLAUDE.md rule 2).
+ * `compact` shows only "≈" (the word stays available to screen readers and as a tooltip).
+ */
+export function ApproxBadge({ className, compact = false }: { className?: string; compact?: boolean }) {
+  if (compact) {
+    return (
+      <Badge tone="approx" className={cx('px-1.5', className)}>
+        <span aria-hidden="true" title="قيمة تقريبية">
+          ≈
+        </span>
+        <span className="sr-only">قيمة تقريبية</span>
+      </Badge>
+    );
+  }
   return (
     <Badge tone="approx" className={className}>
       <span aria-hidden="true">≈</span>

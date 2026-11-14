@@ -1,26 +1,37 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Button, GlassPanel } from '../../components/ui';
+import { Button } from '../../components/ui';
 import { EXPERIMENTS, isExperimentId, type ExperimentId } from '../../data/experiments';
 import { computeStoichiometry } from '../../engine/analysis';
 import { cx } from '../../lib/cx';
 import { designToSimParams, type Design } from '../../store/design';
 import { useLabStore } from '../../store/labStore';
-import { CalcPanel } from './CalcPanel';
+import { DesignsMenu } from './DesignsMenu';
 import { isoDate } from './format';
-import { ParamsPanel } from './ParamsPanel';
+import { OutcomePanel } from './OutcomePanel';
+import { ExperimentSwitch, ParamsSidebar } from './ParamsSidebar';
+import { PrintDialog } from './PrintDialog';
 import { PrintSheet } from './PrintSheet';
 import { buildProtocol } from './protocol';
 import { ProtocolView } from './ProtocolView';
+import { QuantitiesTab } from './QuantitiesTab';
 import { SafetySheet } from './SafetySheet';
-import { SavedDesignsPanel } from './SavedDesignsPanel';
 import { useOutcomePreview } from './useOutcomePreview';
 import { designBanners } from './warnings';
 
-type Tab = 'protocol' | 'safety';
+type Tab = 'quantities' | 'protocol' | 'safety';
 const TABS: { id: Tab; label: string }[] = [
+  { id: 'quantities', label: 'الكميات' },
   { id: 'protocol', label: 'البروتوكول' },
-  { id: 'safety', label: 'ورقة السلامة' },
+  { id: 'safety', label: 'السلامة' },
+];
+
+/** Phone layout (< 768 px): one view at a time. */
+type MobileView = 'params' | 'outcome' | 'protocol';
+const MOBILE_VIEWS: { id: MobileView; label: string }[] = [
+  { id: 'params', label: 'المتغيرات' },
+  { id: 'outcome', label: 'النتيجة' },
+  { id: 'protocol', label: 'البروتوكول' },
 ];
 
 export function DesignerPage() {
@@ -49,10 +60,11 @@ export function DesignerPage() {
   const banners = useMemo(() => designBanners(stoich, preview), [stoich, preview]);
   const steps = useMemo(() => buildProtocol(design, stoich, preview), [design, stoich, preview]);
 
-  const [tab, setTab] = useState<Tab>('protocol');
+  const [tab, setTab] = useState<Tab>('quantities');
+  const [view, setView] = useState<MobileView>('params');
   const [studentName, setStudentName] = useState('');
-  const tabsId = useId();
-  const tabRefs = useRef<Record<Tab, HTMLButtonElement | null>>({ protocol: null, safety: null });
+  const baseId = useId();
+  const tabRefs = useRef<Partial<Record<Tab, HTMLButtonElement | null>>>({});
 
   const selectExperiment = (id: ExperimentId) => {
     setSearchParams({ exp: id }, { replace: true });
@@ -67,114 +79,138 @@ export function DesignerPage() {
     setExperimentId(experimentId);
     navigate('/reactor');
   };
+  // Tabs read right to left: ArrowLeft moves to the next tab.
   const onTabKey = (event: KeyboardEvent<HTMLButtonElement>) => {
-    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+    const i = TABS.findIndex((t) => t.id === tab);
+    let next: number;
+    if (event.key === 'ArrowLeft') next = (i + 1) % TABS.length;
+    else if (event.key === 'ArrowRight') next = (i - 1 + TABS.length) % TABS.length;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = TABS.length - 1;
+    else return;
     event.preventDefault();
-    const next: Tab = tab === 'protocol' ? 'safety' : 'protocol';
-    setTab(next);
-    tabRefs.current[next]?.focus();
+    const id = (TABS[next] as (typeof TABS)[number]).id;
+    setTab(id);
+    tabRefs.current[id]?.focus();
   };
 
   return (
     <>
-      <div data-metal={experiment.metal} className="flex flex-col gap-6 print:hidden">
-        <header className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <div className="flex flex-col gap-1">
-            <h1 className="text-2xl font-semibold sm:text-3xl">مصمّم التجربة</h1>
-            <p className="text-ink-muted">اختر التجربة واضبط الكميات والظروف، وتابع الحسابات والنتيجة المتوقعة مباشرة.</p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <label className="sr-only" htmlFor={`${tabsId}-student`}>
-              اسم الطالب للنسخة المطبوعة
-            </label>
-            <input
-              id={`${tabsId}-student`}
-              value={studentName}
-              maxLength={80}
-              onChange={(e) => setStudentName(e.target.value)}
-              placeholder="اسم الطالب (للطباعة)"
-              className="min-h-11 w-48 rounded-control border border-line bg-bg-raised px-3 text-sm text-ink placeholder:text-ink-faint focus:border-accent/60 focus:outline-none"
-            />
-            <Button onClick={() => window.print()}>طباعة</Button>
-            <Button variant="ghost" onClick={() => resetDesign(experimentId)}>
+      <div data-metal={experiment.metal} className="flex min-h-0 flex-1 flex-col gap-3 print:hidden">
+        {/* Action bar */}
+        <header className="flex shrink-0 flex-wrap items-center gap-x-5 gap-y-2">
+          <h1 className="text-xl font-semibold md:text-title">مصمّم التجربة</h1>
+          <ExperimentSwitch current={experimentId} onSelect={selectExperiment} />
+          <div className="ms-auto flex flex-wrap items-center gap-2">
+            <DesignsMenu design={design} onLoad={loadDesign} />
+            <Button size="sm" variant="ghost" onClick={() => resetDesign(experimentId)}>
               استعادة القيم الافتراضية
             </Button>
-            <Button variant="primary" onClick={startReactor}>
+            <PrintDialog studentName={studentName} onStudentName={setStudentName} />
+            <Button size="sm" variant="primary" onClick={startReactor}>
               ابدأ في المفاعل
             </Button>
           </div>
         </header>
 
-        <div className="grid grid-cols-1 items-start gap-5 md:grid-cols-2 xl:grid-cols-[19rem_minmax(0,1fr)_19rem]">
-          <div className="order-1 xl:sticky xl:top-20 xl:max-h-[calc(100vh-6rem)] xl:overflow-y-auto xl:rounded-panel">
-            <ParamsPanel
-              experiment={experiment}
-              design={design}
-              onChange={setDesign}
-              onSelectExperiment={selectExperiment}
-              footer={<SavedDesignsPanel design={design} onLoad={loadDesign} />}
-            />
-          </div>
+        <div className="flex min-h-0 flex-1 gap-4">
+          <ParamsSidebar
+            experiment={experiment}
+            design={design}
+            onChange={setDesign}
+            className={cx('w-full md:w-[300px] md:shrink-0 xl:w-[340px]', view === 'params' ? 'flex' : 'max-md:hidden')}
+          />
 
-          <GlassPanel
-            as="section"
-            aria-label="البروتوكول وورقة السلامة"
-            className="order-3 flex flex-col gap-5 md:col-span-2 xl:order-2 xl:col-span-1"
-          >
-            <div role="tablist" aria-label="البروتوكول وورقة السلامة" className="flex gap-1 border-b border-line">
-              {TABS.map((t) => (
-                <button
-                  key={t.id}
-                  ref={(el) => {
-                    tabRefs.current[t.id] = el;
-                  }}
-                  type="button"
-                  role="tab"
-                  id={`${tabsId}-${t.id}`}
-                  aria-selected={tab === t.id}
-                  aria-controls={`${tabsId}-${t.id}-panel`}
-                  tabIndex={tab === t.id ? 0 : -1}
-                  onClick={() => setTab(t.id)}
-                  onKeyDown={onTabKey}
-                  className={cx(
-                    '-mb-px min-h-11 border-b-2 px-4 text-base transition-colors',
-                    tab === t.id
-                      ? 'border-accent font-semibold text-ink'
-                      : 'border-transparent text-ink-muted hover:text-ink',
-                  )}
-                >
-                  {t.label}
-                </button>
-              ))}
-            </div>
-            <div role="tabpanel" id={`${tabsId}-${tab}-panel`} aria-labelledby={`${tabsId}-${tab}`}>
-              {tab === 'protocol' ? (
-                <ProtocolView steps={steps} pending={outcome.pending} />
-              ) : (
-                <SafetySheet experiment={experiment} />
-              )}
-            </div>
-          </GlassPanel>
-
-          <div className="order-2 xl:sticky xl:top-20 xl:order-3 xl:max-h-[calc(100vh-6rem)] xl:overflow-y-auto xl:rounded-panel">
-            <CalcPanel
-              experiment={experiment}
-              stoich={stoich}
-              stockVolumeL={design.stockVolumeL}
-              onStockVolumeChange={(stockVolumeL) => setDesign({ ...design, stockVolumeL })}
+          <div className={cx('min-h-0 min-w-0 flex-1 flex-col gap-3', view === 'params' ? 'hidden md:flex' : 'flex')}>
+            <OutcomePanel
               preview={preview}
               pending={outcome.pending}
               error={outcome.error}
               banners={banners}
+              className={cx('shrink-0', view === 'outcome' ? 'max-md:nf-scroll max-md:min-h-0 max-md:flex-1' : 'max-md:hidden')}
             />
+
+            <section
+              aria-label="الكميات والبروتوكول والسلامة"
+              className={cx(
+                'min-h-0 flex-1 flex-col rounded-panel border border-line bg-glass shadow-panel',
+                view === 'protocol' ? 'flex' : 'hidden md:flex',
+              )}
+            >
+              <div role="tablist" aria-label="تفاصيل التجربة" className="flex shrink-0 gap-1 border-b border-line px-3">
+                {TABS.map((t) => (
+                  <button
+                    key={t.id}
+                    ref={(el) => {
+                      tabRefs.current[t.id] = el;
+                    }}
+                    type="button"
+                    role="tab"
+                    id={`${baseId}-${t.id}`}
+                    aria-selected={tab === t.id}
+                    aria-controls={`${baseId}-panel`}
+                    tabIndex={tab === t.id ? 0 : -1}
+                    onClick={() => setTab(t.id)}
+                    onKeyDown={onTabKey}
+                    className={cx(
+                      '-mb-px min-h-11 border-b-2 px-3 text-sm transition-colors md:text-base',
+                      tab === t.id ? 'border-accent font-semibold text-ink' : 'border-transparent text-ink-muted hover:text-ink',
+                    )}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+              <div
+                role="tabpanel"
+                id={`${baseId}-panel`}
+                aria-labelledby={`${baseId}-${tab}`}
+                className="nf-scroll min-h-0 flex-1 px-4 py-4 md:px-5"
+              >
+                {tab === 'quantities' ? (
+                  <QuantitiesTab
+                    experiment={experiment}
+                    design={design}
+                    stoich={stoich}
+                    onStockVolumeChange={(stockVolumeL) => setDesign({ ...design, stockVolumeL })}
+                  />
+                ) : tab === 'protocol' ? (
+                  <ProtocolView steps={steps} pending={outcome.pending} />
+                ) : (
+                  <SafetySheet experiment={experiment} />
+                )}
+              </div>
+            </section>
           </div>
         </div>
+
+        {/* Phone: one view at a time */}
+        <nav aria-label="عرض الصفحة" className="shrink-0 pb-3 md:hidden">
+          <div role="radiogroup" className="grid grid-cols-3 rounded-control bg-glass p-1">
+            {MOBILE_VIEWS.map((v) => (
+              <button
+                key={v.id}
+                type="button"
+                role="radio"
+                aria-checked={view === v.id}
+                onClick={() => setView(v.id)}
+                className={cx(
+                  'min-h-11 rounded-[8px] text-sm transition-colors',
+                  view === v.id ? 'bg-accent/15 font-semibold text-ink' : 'text-ink-muted',
+                )}
+              >
+                {v.label}
+              </button>
+            ))}
+          </div>
+        </nav>
       </div>
 
       <PrintSheet
         experiment={experiment}
         design={design}
         stoich={stoich}
+        preview={preview}
         steps={steps}
         studentName={studentName.trim()}
         date={isoDate(new Date())}

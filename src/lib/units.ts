@@ -57,6 +57,12 @@ export function formatNumber(value: number, maxFractionDigits = 3, minFractionDi
   }).format(value);
 }
 
+/** Splits a formatted quantity such as "25 mL" or "100 °C" into its number and unit. */
+export function splitQuantity(text: string): { value: string; unit?: string } {
+  const i = text.indexOf(' ');
+  return i < 0 ? { value: text } : { value: text.slice(0, i), unit: text.slice(i + 1) };
+}
+
 /** Number of decimals needed to show a step exactly (0.05 → 2, 5 → 0). */
 export function decimalsForStep(step: number): number {
   if (!Number.isFinite(step) || step <= 0) return 0;

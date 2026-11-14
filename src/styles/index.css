@@ -49,6 +49,24 @@
     white-space: nowrap;
   }
 
+  /* A scroll area inside a tool page: thin, quiet scrollbar. Never nest one inside another. */
+  .nf-scroll {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: rgb(255 255 255 / 0.14) transparent;
+  }
+  .nf-scroll::-webkit-scrollbar {
+    width: 6px;
+  }
+  .nf-scroll::-webkit-scrollbar-thumb {
+    border-radius: 999px;
+    background: rgb(255 255 255 / 0.14);
+  }
+  .nf-scroll::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
   /* Horizontal scroller without a visible scrollbar (mobile navigation). */
   .nf-scroll-quiet {
     scrollbar-width: none;

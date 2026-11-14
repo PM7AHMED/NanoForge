@@ -5,6 +5,7 @@ export { Button } from './Button';
 export { Formula } from './Formula';
 export { GlassPanel } from './GlassPanel';
 export { Ltr } from './Ltr';
+export { NumUnit } from './NumUnit';
 export { ParamSlider } from './ParamSlider';
 export { Select, type SelectOption } from './Select';
 export { StatReadout } from './StatReadout';

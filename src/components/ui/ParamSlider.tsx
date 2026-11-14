@@ -19,6 +19,8 @@ interface ParamSliderProps {
   /** Shows the "approximate" badge next to the label. */
   isApproximate?: boolean;
   disabled?: boolean;
+  /** Dense row for sidebars: no min/max captions (they stay on the slider's tooltip). */
+  compact?: boolean;
   className?: string;
 }
 
@@ -37,6 +39,7 @@ export function ParamSlider({
   unit,
   isApproximate = false,
   disabled = false,
+  compact = false,
   className,
 }: ParamSliderProps) {
   const id = useId();
@@ -73,16 +76,17 @@ export function ParamSlider({
   const fill = span > 0 ? Math.min(100, Math.max(0, ((value - min) / span) * 100)) : 0;
 
   return (
-    <div className={cx('flex flex-col gap-1.5', disabled && 'opacity-60', className)}>
+    <div className={cx('flex flex-col', compact ? 'gap-1' : 'gap-1.5', disabled && 'opacity-60', className)}>
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <label htmlFor={id} className="flex items-center gap-2 text-sm text-ink-muted">
           <span>{bidi(label)}</span>
-          {isApproximate ? <ApproxBadge /> : null}
+          {isApproximate ? <ApproxBadge compact={compact} /> : null}
         </label>
         <div
           dir="ltr"
           className={cx(
-            'flex items-baseline gap-1.5 rounded-control border border-line bg-bg-raised px-2.5 py-1',
+            'flex items-baseline gap-1.5 rounded-control border border-line bg-bg-raised px-2.5',
+            compact ? 'py-0.5' : 'py-1',
             'transition-colors focus-within:border-accent/60',
           )}
         >
@@ -117,11 +121,12 @@ export function ParamSlider({
         disabled={disabled}
         onChange={(event) => commit(Number(event.target.value))}
         aria-valuetext={`${formatNumber(value, decimals)} ${unit}`}
+        title={compact ? `${formatNumber(min, decimals)} – ${formatNumber(max, decimals)} ${unit}` : undefined}
         className="nf-range"
         style={{ '--nf-fill': `${fill}%` } as CSSProperties}
       />
 
-      <div dir="ltr" className="flex justify-between text-xs text-ink-faint">
+      <div dir="ltr" className={cx('flex justify-between text-xs text-ink-faint', compact && 'hidden')}>
         <Ltr mono>
           {formatNumber(min, decimals)} {unit}
         </Ltr>

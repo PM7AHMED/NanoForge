@@ -31,6 +31,11 @@ export function isoDate(date: Date): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
-/** How a reagent is named in running text: its formula, or a short name where the formula is long. */
-const SHORT_NAME: Partial<Record<ReagentId, string>> = { MSA: 'MSA', citrate: 'السترات' };
+/** How a reagent is named in running text. Full formulas (hydrates) appear only in the quantities table. */
+const SHORT_NAME: Partial<Record<ReagentId, string>> = {
+  HAuCl4: 'HAuCl₄',
+  H2PtCl6: 'H₂PtCl₆',
+  MSA: 'MSA',
+  citrate: 'السترات',
+};
 export const reagentShort = (id: ReagentId) => SHORT_NAME[id] ?? REAGENTS[id].formula;

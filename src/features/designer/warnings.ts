@@ -28,8 +28,8 @@ const CATEGORY: Record<WarningCode, Category> = {
 };
 
 const TITLE: Record<Category, string> = {
-  precipitated: 'ترسّب المعدن (Precipitation)',
-  aggregating: 'تكتّل الجسيمات (Aggregation)',
+  precipitated: 'ترسّب المعدن',
+  aggregating: 'تكتّل الجسيمات',
   incomplete: 'اختزال غير مكتمل',
   calibration: 'خارج نطاق المعايرة',
 };

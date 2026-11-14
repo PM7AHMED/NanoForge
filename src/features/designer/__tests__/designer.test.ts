@@ -48,32 +48,43 @@ describe('designer warnings', () => {
 });
 
 describe('protocol', () => {
-  it('Ag has six steps; numbers are filled in from the design and the engine', () => {
+  it('Ag has six short steps; numbers are chips; masses are not repeated here', () => {
     const steps = run(defaultDesign('ag-nabh4')).steps;
     expect(steps).toHaveLength(6);
-    expect(steps[0]!.expected.join(' ')).toContain('20.38 mg');
-    expect(steps[2]!.text).toContain('1.5 min');
+    for (const s of steps) expect(s.title.split(/\s+/).length).toBeLessThanOrEqual(12);
+    const all = JSON.stringify(steps);
+    expect(all).not.toContain('20.38');
+    expect(steps[0]!.detail).toContain('«الكميات»');
+    expect(steps[2]!.chips).toEqual(['25 mL', '1.5 min']);
     expect(steps[2]!.caution).toContain('pH');
-    expect(steps[3]!.swatches!.items.length).toBeGreaterThanOrEqual(3);
-    expect(steps[4]!.swatches!.items).toHaveLength(6);
-    expect(steps[5]!.expected.join(' ')).toMatch(/λmax = 40\d/);
+    expect(steps[2]!.expected.join(' ')).toContain('عند نهاية الإضافة');
+    expect(steps[4]!.vials).toHaveLength(6);
+    expect(steps[4]!.vials![5]!.lambdaMax!).toBeGreaterThan(395);
   });
 
   it('Au has five steps and adds the citrate in one shot; Pt ends with TEM', () => {
     const au = run(defaultDesign('au-turkevich')).steps;
     expect(au).toHaveLength(5);
-    expect(au[1]!.text).toContain('دفعةً واحدة');
+    expect(au[1]!.title).toContain('دفعةً واحدة');
+    expect(au[3]!.expected[0]).toContain('15 min');
     const pt = run(defaultDesign('pt-nabh4')).steps;
     expect(pt).toHaveLength(5);
-    expect(pt[4]!.text).toContain('TEM');
-    expect(pt[4]!.expected.join(' ')).toContain('لا توجد قمة بلازمون');
+    expect(pt[4]!.title).toContain('TEM');
+    expect(pt[4]!.detail).toContain('لا توجد قمة بلازمون');
+  });
+
+  it('a one-shot NaBH₄ addition is worded as such', () => {
+    const d = defaultDesign('ag-nabh4');
+    d.reagents.NaBH4 = { ...d.reagents.NaBH4!, additionTime: 0 };
+    expect(run(d).steps[2]!.title).toContain('دفعةً واحدة');
   });
 
   it('without a preview yet, the expected results say they are being computed', () => {
     const d = defaultDesign('ag-nabh4');
     const stoich = computeStoichiometry(designToSimParams(d), d.stockVolumeL);
     const steps = buildProtocol(d, stoich, null);
-    expect(steps[5]!.expected[0]).toContain('جارٍ');
+    expect(steps[2]!.expected[0]).toContain('جارٍ');
+    expect(steps[4]!.vials).toBeUndefined();
   });
 });
 

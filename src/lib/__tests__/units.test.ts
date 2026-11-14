@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decimalsForStep, formatNumber, fromDisplay, toDisplay, toDisplayDelta } from '../units';
+import { decimalsForStep, formatNumber, fromDisplay, splitQuantity, toDisplay, toDisplayDelta } from '../units';
 
 describe('unit conversion at the UI boundary', () => {
   it('converts internal units to display units', () => {
@@ -8,6 +8,12 @@ describe('unit conversion at the UI boundary', () => {
     expect(toDisplay(0.025, 'mL')).toBeCloseTo(25, 12);
     expect(toDisplay(90, 'min')).toBe(1.5);
     expect(toDisplay(373.15, '°C')).toBeCloseTo(100, 10);
+  });
+
+  it('splits a formatted quantity into number and unit', () => {
+    expect(splitQuantity('25 mL')).toEqual({ value: '25', unit: 'mL' });
+    expect(splitQuantity('100 °C')).toEqual({ value: '100', unit: '°C' });
+    expect(splitQuantity('3.33×')).toEqual({ value: '3.33×' });
   });
 
   it('converts steps: a °C step equals a K step', () => {

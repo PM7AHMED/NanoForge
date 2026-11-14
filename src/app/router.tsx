@@ -15,7 +15,8 @@ export const router = createBrowserRouter(
       element: <AppShell />,
       children: [
         { index: true, element: <HomePage /> },
-        { path: 'designer', element: <DesignerPage /> },
+        // Tool pages fill the viewport under the navigation (see AppShell and CLAUDE.md, UI layout rules).
+        { path: 'designer', element: <DesignerPage />, handle: { tool: true } },
         { path: 'reactor', element: <ReactorPage /> },
         { path: 'uvvis', element: <UvVisPage /> },
         { path: 'tem', element: <TemPage /> },

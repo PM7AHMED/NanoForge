@@ -1,33 +1,46 @@
 import { EXPERIMENTS, type Experiment, type ReagentStep } from '../../data/experiments';
-import { REAGENTS, type ReagentId } from '../../data/reagents';
+import type { ReagentId } from '../../data/reagents';
 import type { Stoichiometry } from '../../engine/analysis';
-import type { OutcomePreview, OutcomeSample, ReagentAmount } from '../../engine/synthesis';
+import type { OutcomePreview, ReagentAmount } from '../../engine/synthesis';
 import type { Design } from '../../store/design';
 import { formatNumber } from '../../lib/units';
-import { fmtMg, fmtMin, fmtMl, fmtNm, fmtParam, fmtPercent, fmtRatio, fmtUmol, reagentShort } from './format';
-import { STATUS_AR } from './warnings';
+import { fmtMin, fmtMl, fmtParam, fmtPercent, reagentShort } from './format';
 
 /**
- * Protocol templates of the three experiments, in Arabic. Quantities come
- * from the design and the stoichiometry; the "expected" part of each step
- * comes from the engine's outcome preview.
+ * Protocol templates of the three experiments, in Arabic. Each step is one
+ * short line plus number chips; the details, any caution and the expected
+ * result (from the engine's outcome preview) show when the step is opened.
+ * Stock masses are not repeated here: they live in the quantities table.
  */
 
-export interface Swatch {
+/** One aliquot as it looks in the cuvette. */
+export interface Vial {
+  /** Time the aliquot is taken, s. */
+  t: number;
   hex: string;
-  label: string;
+  /** Plasmon peak, nm; null when there is none. */
+  lambdaMax: number | null;
 }
 
 export interface ProtocolStep {
-  text: string;
+  /** One short line (≈12 words at most). */
+  title: string;
+  /** Formatted quantities for this step, e.g. "25 mL", "1.5 min". */
+  chips: string[];
+  /** Full instruction, shown when the step is opened. */
+  detail?: string;
   /** Safety or technique warning for this step. */
   caution?: string;
   /** Expected results of this step (from the engine). */
   expected: string[];
-  swatches?: { caption: string; items: Swatch[] };
+  /** Aliquots of this step, as mini cuvettes. */
+  vials?: Vial[];
 }
 
-const PENDING = 'جارٍ حساب النتائج المتوقعة…';
+export const PENDING = 'جارٍ حساب النتائج المتوقعة…';
+const SEE_PANEL = 'النتيجة النهائية في لوحة النتيجة أعلاه.';
+const SEE_TIMELINE = 'ألوان النموذج على شريط الزمن في لوحة النتيجة.';
+const SEE_QUANTITIES = 'الكتل المطلوب وزنها في تبويب «الكميات».';
 
 interface Ctx {
   exp: Experiment;
@@ -48,200 +61,157 @@ function amountOf(ctx: Ctx, id: ReagentId): ReagentAmount {
   return a;
 }
 
-const formula = reagentShort;
+const name = reagentShort;
 const vol = (ctx: Ctx, id: ReagentId) => fmtParam(amountOf(ctx, id).volume, stepOf(ctx.exp, id).volume);
 const conc = (ctx: Ctx, id: ReagentId) =>
   fmtParam(amountOf(ctx, id).concentration, stepOf(ctx.exp, id).concentration);
 /** "25 mL من محلول NaBH₄ (2 mM)" */
-const solution = (ctx: Ctx, id: ReagentId) => `${vol(ctx, id)} من محلول ${formula(id)} (${conc(ctx, id)})`;
+const solution = (ctx: Ctx, id: ReagentId) => `${vol(ctx, id)} من محلول ${name(id)} (${conc(ctx, id)})`;
 
-function weighLine(ctx: Ctx, id: ReagentId): string {
-  const s = ctx.stoich.stocks.find((x) => x.reagentId === id);
-  if (!s) return '';
-  return `محلول ${formula(id)} (${conc(ctx, id)}): زِن ${fmtMg(s.massMg)} من ${REAGENTS[id].formula} وأذبه في ماء مقطّر حتى ${fmtMl(s.stockVolume)}.`;
-}
-
-function electronLine(ctx: Ctx): string {
-  const e = ctx.stoich.electrons;
-  if (!e) return '';
-  const verdict = e.ratio >= 1 ? 'تكفي لاختزال كل الأيونات' : 'لا تكفي لاختزال كل الأيونات';
-  return `مكافئات الإلكترونات (Electron equivalents): الإلكترونات التي يعطيها NaBH₄ ÷ اللازمة = ${fmtRatio(e.ratio)}، فهي ${verdict}.`;
-}
-
-function additionEndLine(ctx: Ctx, metalAr: string): string[] {
+function additionEnd(ctx: Ctx, metalAr: string): string[] {
   const p = ctx.preview;
   if (!p) return [PENDING];
   const a = p.additionEnd;
-  if (!a) return [`أُضيف المختزِل دفعةً واحدة. حالة المحلول في النهاية: ${STATUS_AR[p.final.status]}.`];
+  if (!a) return [];
   return [`عند نهاية الإضافة (${fmtMin(a.t)}) اختُزل ${fmtPercent(a.X)} من أيونات ${metalAr}.`];
 }
 
-function progressionSwatches(ctx: Ctx): ProtocolStep['swatches'] {
-  const p = ctx.preview;
-  if (!p) return undefined;
-  return {
-    caption: 'لون المحلول في الدورق حسب النموذج (الزمن · نسبة الاختزال X)',
-    items: [...p.progression, p.final].map((s) => ({
-      hex: s.flaskHex,
-      label: `${fmtMin(s.t)} · ${fmtPercent(s.X)}`,
-    })),
-  };
+function vials(ctx: Ctx): Vial[] | undefined {
+  return ctx.preview?.aliquots.map((s) => ({ t: s.t, hex: s.vialHex, lambdaMax: s.lambdaMax }));
 }
 
-const peakText = (s: OutcomeSample) => (s.lambdaMax === null ? 'لا قمة' : `λmax ${fmtNm(s.lambdaMax)}`);
-
-function aliquotSwatches(ctx: Ctx): ProtocolStep['swatches'] {
-  const p = ctx.preview;
-  if (!p) return undefined;
-  return {
-    caption: 'لون العيّنة المخفَّفة في الخلية حسب النموذج',
-    items: p.aliquots.map((s) => ({ hex: s.vialHex, label: `${fmtMin(s.t)} · ${peakText(s)}` })),
-  };
-}
-
-function finalLines(ctx: Ctx, withPeak: boolean): string[] {
-  const p = ctx.preview;
-  if (!p) return [PENDING];
-  const f = p.final;
-  const lines: string[] = [];
-  if (withPeak) {
-    lines.push(
-      f.lambdaMax === null
-        ? `بعد ${fmtMin(f.t)}: لا توجد قمة بلازمون في المدى المرئي.`
-        : `بعد ${fmtMin(f.t)}: λmax = ${fmtNm(f.lambdaMax)}${f.fwhm === null ? '' : `، وعرض القمة FWHM = ${fmtNm(f.fwhm)}`}.`,
-    );
+function addStep(ctx: Ctx, id: ReagentId, how: string): Pick<ProtocolStep, 'title' | 'chips' | 'detail'> {
+  const t = amountOf(ctx, id).additionTime;
+  if (t > 0) {
+    return {
+      title: `أضف ${name(id)} ${how}`,
+      chips: [vol(ctx, id), fmtMin(t)],
+      detail: `أضف ${solution(ctx, id)} ${how} على مدى ${fmtMin(t)}.`,
+    };
   }
-  lines.push(`القطر الوسيط d = ${fmtNm(f.dMedian)}، والانحراف المعياري الهندسي σg = ${formatNumber(f.sigmaG, 2)}.`);
-  lines.push(`حالة المحلول: ${STATUS_AR[f.status]}.`);
-  return lines;
-}
-
-function colourLine(text: string): string {
-  return `راقب لون المحلول: ${text}.`;
+  return {
+    title: `أضف ${name(id)} دفعةً واحدة`,
+    chips: [vol(ctx, id)],
+    detail: `أضف ${solution(ctx, id)} دفعةً واحدة.`,
+  };
 }
 
 function silver(ctx: Ctx): ProtocolStep[] {
-  const { exp, stoich } = ctx;
-  const nabh4 = amountOf(ctx, 'NaBH4');
+  const { exp, design } = ctx;
   const { drops, sampleVolume, diluentVolume } = exp.dilution;
   const sample = drops ? `${formatNumber(drops.count.value, 0)} قطرات` : fmtMl(sampleVolume.value);
   return [
     {
-      text: `حضّر المحاليل الأم (Stock solutions)، حجم كلٍّ منها ${fmtMl(ctx.design.stockVolumeL)}. يُحضَّر محلول NaBH₄ طازجاً قبل الاستعمال مباشرة.`,
-      expected: exp.steps.map((s) => weighLine(ctx, s.reagentId)),
+      title: 'حضّر المحاليل الأم، وNaBH₄ طازجاً',
+      chips: [fmtMl(design.stockVolumeL)],
+      detail: `حجم كل محلول أم ${fmtMl(design.stockVolumeL)}. يُحضَّر محلول NaBH₄ قبل الاستعمال مباشرة. ${SEE_QUANTITIES}`,
+      expected: [],
     },
     {
-      text: `اخلط ${solution(ctx, 'AgNO3')} مع ${solution(ctx, 'MSA')} في دورق فيه قضيب تحريك مغناطيسي (Magnetic stir bar)، وشغّل التحريك.`,
-      expected: [
-        `نسبة MSA إلى الفضة: ${fmtRatio(stoich.stabilizerToMetal)} (mol/mol).`,
-        `أيونات الفضة في الدورق: ${fmtUmol(stoich.metalMoles)}.`,
-      ],
+      title: 'اخلط AgNO₃ مع MSA في دورق مع التحريك',
+      chips: [vol(ctx, 'AgNO3'), vol(ctx, 'MSA')],
+      detail: `اخلط ${solution(ctx, 'AgNO3')} مع ${solution(ctx, 'MSA')} في دورق فيه قضيب تحريك مغناطيسي، وشغّل التحريك.`,
+      expected: [],
     },
     {
-      text:
-        nabh4.additionTime > 0
-          ? `أضف ${solution(ctx, 'NaBH4')} ببطء، قطرةً قطرة، على مدى ${fmtMin(nabh4.additionTime)}.`
-          : `أضف ${solution(ctx, 'NaBH4')} دفعةً واحدة.`,
-      caution: 'لا تُضف NaBH₄ بسرعة: الإضافة السريعة ترفع pH فجأة وتُرسّب المعدن.',
-      expected: [electronLine(ctx), ...additionEndLine(ctx, 'الفضة')],
+      ...addStep(ctx, 'NaBH4', 'ببطء، قطرةً قطرة'),
+      caution: 'الإضافة السريعة ترفع pH فجأة وتُرسّب المعدن.',
+      expected: additionEnd(ctx, 'الفضة'),
     },
     {
-      text: colourLine('شفاف ← أصفر فاتح ← أصفر داكن ← بني ← أسود (بحسب الورقة)'),
+      title: 'راقب تغيّر اللون',
+      chips: [],
+      detail: `بحسب الورقة: شفاف ← أصفر فاتح ← أصفر داكن ← بني ← أسود. ${SEE_TIMELINE}`,
+      expected: [],
+    },
+    {
+      title: `خذ عيّنة كل ${fmtMin(exp.aliquotInterval.value)} وخفّفها`,
+      chips: [fmtMin(exp.duration.value), fmtMl(diluentVolume.value)],
+      detail: `خذ عيّنة كل ${fmtMin(exp.aliquotInterval.value)} مدة ${fmtMin(exp.duration.value)}، وخفّف ${sample} منها في ${fmtMl(diluentVolume.value)} ماء.`,
       expected: ctx.preview ? [] : [PENDING],
-      swatches: progressionSwatches(ctx),
+      vials: vials(ctx),
     },
     {
-      text: `خذ عيّنة كل ${fmtMin(exp.aliquotInterval.value)} مدة ${fmtMin(exp.duration.value)}، وخفّف ${sample} منها في ${fmtMl(diluentVolume.value)} ماء.`,
-      expected: ctx.preview ? [] : [PENDING],
-      swatches: aliquotSwatches(ctx),
-    },
-    {
-      text: 'قِس طيف الامتصاص UV-Vis لكل عيّنة.',
-      expected: finalLines(ctx, true),
+      title: 'قِس طيف UV-Vis لكل عيّنة',
+      chips: [],
+      detail: SEE_PANEL,
+      expected: [],
     },
   ];
 }
 
 function gold(ctx: Ctx): ProtocolStep[] {
-  const { exp, stoich, design, preview } = ctx;
-  const citrate = amountOf(ctx, 'citrate');
+  const { exp, design, preview } = ctx;
   const T = fmtParam(design.temperatureK, exp.temperature);
   const boiling = design.temperatureK >= exp.temperature.max - 0.5;
   const { sampleVolume, diluentVolume } = exp.dilution;
-  const reducedAt = (minutes: number) => preview?.aliquots.find((a) => Math.abs(a.t - minutes * 60) < 1);
-  const at10 = reducedAt(10);
-  const at15 = reducedAt(15);
+  const at = (minutes: number) => preview?.aliquots.find((a) => Math.abs(a.t - minutes * 60) < 1);
+  const at10 = at(10);
+  const at15 = at(15);
   return [
     {
-      text: `سخّن ${solution(ctx, 'HAuCl4')} حتى ${boiling ? `الغليان (${T})` : T} مع التحريك.`,
-      expected: [weighLine(ctx, 'HAuCl4'), `أيونات الذهب في الدورق: ${fmtUmol(stoich.metalMoles)}.`],
+      title: boiling ? 'سخّن HAuCl₄ حتى الغليان مع التحريك' : 'سخّن HAuCl₄ مع التحريك',
+      chips: [vol(ctx, 'HAuCl4'), T],
+      detail: `سخّن ${solution(ctx, 'HAuCl4')} حتى ${boiling ? `الغليان (${T})` : T} مع التحريك. ${SEE_QUANTITIES}`,
+      expected: [],
     },
     {
-      text:
-        citrate.additionTime > 0
-          ? `أضف ${solution(ctx, 'citrate')} على مدى ${formatNumber(citrate.additionTime, 0)} s (الطريقة الأصلية: دفعةً واحدة).`
-          : `أضف ${solution(ctx, 'citrate')} دفعةً واحدة.`,
-      expected: [
-        weighLine(ctx, 'citrate'),
-        `نسبة السترات إلى الذهب: ${fmtRatio(stoich.reducerToMetal)} (mol/mol).`,
-        preview ? `القطر النهائي حسب النموذج: ${fmtNm(preview.final.dMedian)}.` : PENDING,
-      ],
+      ...addStep(ctx, 'citrate', 'تدريجياً'),
+      expected: [],
     },
     {
-      text: colourLine('أصفر باهت ← شبه عديم اللون ← رمادي/بنفسجي ← أحمر خمري'),
-      expected: preview ? [] : [PENDING],
-      swatches: progressionSwatches(ctx),
+      title: 'راقب تغيّر اللون',
+      chips: [],
+      detail: `أصفر باهت ← شبه عديم اللون ← رمادي/بنفسجي ← أحمر خمري. ${SEE_TIMELINE}`,
+      expected: [],
     },
     {
-      text: 'استمر في الغليان 10–15 min، ثم برّد المحلول.',
+      title: 'استمر في الغليان 10–15 min، ثم برّد',
+      chips: [],
       expected:
         at10 && at15
           ? [`نسبة الاختزال: ${fmtPercent(at10.X)} عند 10 min، و${fmtPercent(at15.X)} عند 15 min.`]
           : [PENDING],
     },
     {
-      text: `خذ عيّنات، وخفّف كلاً منها (${fmtMl(sampleVolume.value)} في ${fmtMl(diluentVolume.value)} ماء)، ثم قِس طيف UV-Vis.`,
-      expected: finalLines(ctx, true),
-      swatches: aliquotSwatches(ctx),
+      title: 'خذ عيّنات وخفّفها، ثم قِس UV-Vis',
+      chips: [fmtMl(sampleVolume.value), fmtMl(diluentVolume.value)],
+      detail: `خفّف ${fmtMl(sampleVolume.value)} من كل عيّنة في ${fmtMl(diluentVolume.value)} ماء. ${SEE_PANEL}`,
+      expected: preview ? [] : [PENDING],
+      vials: vials(ctx),
     },
   ];
 }
 
 function platinum(ctx: Ctx): ProtocolStep[] {
-  const { stoich } = ctx;
-  const nabh4 = amountOf(ctx, 'NaBH4');
   return [
     {
-      text: `حضّر محلول NaBH₄ (${conc(ctx, 'NaBH4')}) مثلَّجاً في حمّام ثلج، قبل الاستعمال مباشرة.`,
-      expected: [weighLine(ctx, 'NaBH4')],
+      title: 'حضّر NaBH₄ مثلَّجاً قبل الاستعمال',
+      chips: [conc(ctx, 'NaBH4')],
+      detail: `يُحفظ محلول NaBH₄ (${conc(ctx, 'NaBH4')}) في حمّام ثلج. ${SEE_QUANTITIES}`,
+      expected: [],
     },
     {
-      text: `اخلط ${solution(ctx, 'H2PtCl6')} مع ${solution(ctx, 'citrate')}.`,
-      expected: [
-        weighLine(ctx, 'H2PtCl6'),
-        weighLine(ctx, 'citrate'),
-        `نسبة السترات إلى البلاتين: ${fmtRatio(stoich.stabilizerToMetal)} (mol/mol).`,
-      ],
+      title: 'اخلط H₂PtCl₆ مع السترات',
+      chips: [vol(ctx, 'H2PtCl6'), vol(ctx, 'citrate')],
+      detail: `اخلط ${solution(ctx, 'H2PtCl6')} مع ${solution(ctx, 'citrate')}.`,
+      expected: [],
     },
     {
-      text:
-        nabh4.additionTime > 0
-          ? `أضف ${solution(ctx, 'NaBH4')} قطرةً قطرة على مدى ${fmtMin(nabh4.additionTime)}.`
-          : `أضف ${solution(ctx, 'NaBH4')} دفعةً واحدة.`,
-      expected: [
-        `نسبة NaBH₄ إلى البلاتين: ${fmtRatio(stoich.reducerToMetal)} (mol/mol).`,
-        electronLine(ctx),
-        ...additionEndLine(ctx, 'البلاتين'),
-      ],
+      ...addStep(ctx, 'NaBH4', 'قطرةً قطرة'),
+      expected: additionEnd(ctx, 'البلاتين'),
     },
     {
-      text: colourLine('أصفر فاتح ← بني (أغمق كلما زاد التركيز)'),
-      expected: ctx.preview ? [] : [PENDING],
-      swatches: progressionSwatches(ctx),
+      title: 'راقب تغيّر اللون',
+      chips: [],
+      detail: `أصفر فاتح ← بني، ويغمق كلما زاد التركيز. ${SEE_TIMELINE}`,
+      expected: [],
     },
     {
-      text: 'افحص الجسيمات بالمجهر الإلكتروني النافذ (TEM)، لأن طيف UV-Vis لا يعطي حجم جسيمات البلاتين.',
-      expected: finalLines(ctx, true),
+      title: 'افحص الجسيمات بالمجهر الإلكتروني (TEM)',
+      chips: [],
+      detail: `لا توجد قمة بلازمون للبلاتين في المرئي، فلا يعطي UV-Vis حجم الجسيمات. ${SEE_PANEL}`,
+      expected: [],
     },
   ];
 }
@@ -252,7 +222,7 @@ export function buildProtocol(
   preview: OutcomePreview | null,
 ): ProtocolStep[] {
   const ctx: Ctx = { exp: EXPERIMENTS[design.experimentId], design, stoich, preview };
-  const steps =
-    design.experimentId === 'ag-nabh4' ? silver(ctx) : design.experimentId === 'au-turkevich' ? gold(ctx) : platinum(ctx);
-  return steps.map((s) => ({ ...s, expected: s.expected.filter((line) => line.length > 0) }));
+  if (design.experimentId === 'ag-nabh4') return silver(ctx);
+  if (design.experimentId === 'au-turkevich') return gold(ctx);
+  return platinum(ctx);
 }

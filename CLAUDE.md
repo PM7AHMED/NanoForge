@@ -80,6 +80,37 @@ Hidden, development builds only: `/dev/mie` (temporary Mie check page).
   `src/data/synthesis.ts`, reasoning in `docs/model.md`.
 - Call the engine (Mie and synthesis) from the UI through `mieWorker()`, never on the main thread.
 
+## UI layout rules
+
+Every lab page (designer, reactor, UV-Vis, TEM, compare) follows the same system as `/designer`.
+
+- **Tool pages fill the viewport.** Give the route `handle: { tool: true }` (src/app/router.tsx); AppShell
+  then sizes the page to the viewport under the nav with no page scroll, fluid up to 1680px with 24px
+  gutters. Lay the page out as flex columns with `min-h-0` so zones can shrink.
+- **Zones, not columns of cards.** One action bar on top (title, experiment switcher, actions, one
+  primary button); a ~340px sidebar for inputs (~300px at 1024–1279px); a main area with the outcome
+  first and tabs under it.
+- **Scrolling:** each zone scrolls internally only if needed, with `.nf-scroll` (thin scrollbar).
+  Never put a scroll area inside another one (no `overflow-x-auto` tables inside a scrolling tab).
+- **Outcome first:** the result of the current inputs is always visible without scrolling: large swatch
+  or plot, a few stat tiles, one compact warning banner with the causes behind "لماذا؟", and ONE
+  "نموذج تجريبي معاير على المراجع" badge per panel (not per box).
+- **Inputs:** accordion groups, one open at a time; compact `ParamSlider` rows (`compact`).
+  Secondary actions (saved items, print options) go in small menus or dialogs, not in the sidebar.
+- **Type scale:** 12 (`text-xs`) / 14 (`text-sm`) / 16 (`text-base`) / 20 (`text-xl`) / 28 (`text-title`)
+  px. Body 15–16px, Arabic line-height 1.7, lines ≤ ~65 characters (`max-w-[65ch]`). Secondary text
+  `text-ink-muted`, never below 12px.
+- **Numbers:** `<NumUnit>` (JetBrains Mono, tabular figures, unit smaller and dimmer than the value).
+- **Hierarchy** through size, weight and colour, not boxes: at most one level of card, few inner borders.
+- **Minimal parentheticals:** English terms only in tooltips (`title`) or on their first occurrence on
+  the page. Running text uses short names (MSA, السترات, HAuCl₄); full formulas (hydrates) only in
+  quantity tables.
+- **No duplicated data:** each value appears in exactly one place on screen (e.g. stock masses only in
+  the quantities table; the protocol points to it).
+- **Phones (< 768px):** no sidebar; a bottom segmented control switches between the zones, and stat
+  tiles become a 2-column grid. No horizontal scroll at 375px.
+- **Print** is a separate `print:block` sheet; screen-only parts carry `print:hidden`.
+
 ## Conventions
 
 - **Data shapes** (`src/data/types.ts`): a number is never bare. Use `Quantity`
