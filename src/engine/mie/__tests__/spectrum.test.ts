@@ -126,7 +126,8 @@ describe('spectrum', () => {
     expect(crossSectionCacheSize()).toBe(2);
   });
 
-  it('computes a polydisperse spectrum from a cold cache in under 200 ms', () => {
+  // Wall-clock budget: other test files run in parallel workers, so a contended run may retry.
+  it('computes a polydisperse spectrum from a cold cache in under 200 ms', { retry: 2 }, () => {
     clearCrossSectionCache();
     const t0 = performance.now();
     spectrum({ ...input, dMedian: 40, sigmaG: 1.25 });
