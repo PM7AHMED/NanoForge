@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MetalId } from '../../../data/metals';
+import { AG_MODEL } from '../../../data/synthesis';
 import { clearCrossSectionCache, crossSectionCacheSize } from '../crossSections';
 import { WAVELENGTHS_NM } from '../grid';
 import { findLambdaMax, localMaxima } from '../peaks';
@@ -25,18 +26,34 @@ describe('plasmon peak positions in water (monodisperse, A = 1)', () => {
   });
 
   /*
-   * KNOWN GAP, left for the calibration in prompt 3.
-   * With Johnson & Christy data and water at n = 1.333, the Fröhlich
-   * condition ε₁ = −2·n² = −3.55 falls at ≈383 nm, so a 10 nm Ag sphere peaks
-   * at ≈384 nm for any A in 0.5–3 and any σg. The measured ≈400 nm needs a
-   * higher local refractive index around the particle (the MSA shell),
-   * which this prompt's model does not include. `it.fails` keeps the target
-   * visible: this test will start failing once the gap is closed.
+   * The prompt 2 gap, now closed by the calibration (prompt 3): with J&C data
+   * in plain water (n = 1.333) 10 nm Ag peaks at ≈384 nm. The measured
+   * ≈400 nm needs the higher local index of the MSA thiolate shell, given by
+   * the calibrated nLocal (src/data/synthesis.ts, docs/model.md).
    */
-  it.fails('Ag 10 nm: λmax between 392 and 405 nm (fails until calibration, see comment)', () => {
-    const wl = lambdaMax('Ag', 10);
+  it('Ag 10 nm with the calibrated local index nLocal: λmax between 392 and 405 nm', () => {
+    const s = spectrum({
+      ...BASE,
+      metal: 'Ag',
+      dMedian: 10,
+      sigmaG: 1,
+      dampingA: AG_MODEL.dampingA.value,
+      nLocal: AG_MODEL.nLocal.value,
+    });
+    const wl = findLambdaMax(s.wl, s.absorbance)?.wl;
+    expect(wl).toBeDefined();
     expect(wl!).toBeGreaterThanOrEqual(392);
     expect(wl!).toBeLessThanOrEqual(405);
+  });
+
+  it('nLocal red-shifts the Ag peak and defaults to water', () => {
+    const base = { ...BASE, metal: 'Ag' as const, dMedian: 10, sigmaG: 1 };
+    const water = findLambdaMax(spectrum(base).wl, spectrum(base).absorbance)!.wl;
+    const explicit = spectrum({ ...base, nLocal: 1.333 });
+    expect(findLambdaMax(explicit.wl, explicit.absorbance)!.wl).toBeCloseTo(water, 6);
+    const shell = spectrum({ ...base, nLocal: 1.45 });
+    expect(findLambdaMax(shell.wl, shell.absorbance)!.wl).toBeGreaterThan(water + 5);
+    expect(() => spectrum({ ...base, nLocal: 0.9 })).toThrow(RangeError);
   });
 
   it('Ag 10 nm: λmax sits at the Fröhlich condition of the J&C data (380–388 nm)', () => {

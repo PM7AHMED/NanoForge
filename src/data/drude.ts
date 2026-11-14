@@ -37,7 +37,8 @@ export const DRUDE: Partial<Record<MetalId, DrudeParams>> = {
 /**
  * Surface-damping factor A in γ(r) = γ_bulk + A·vF / r. Dimensionless.
  * Its value depends on the model and on the particle surface, so it is a
- * tunable parameter: the default is a starting point, calibrated in prompt 3.
+ * tunable parameter. The default is used for Au (Pt has no size
+ * correction); Ag–MSA uses its own calibrated value (src/data/synthesis.ts).
  */
 export const DAMPING_A = {
   default: 1.0,
@@ -45,6 +46,7 @@ export const DAMPING_A = {
   max: 3,
   step: 0.05,
   unit: '1',
-  source: 'Starting value, to be calibrated against the reference spectra (prompt 3)',
+  source:
+    'Kreibig & Vollmer 1995: A of order 1; used for Au, whose Turkevich peak (517–523 nm) it reproduces. Ag–MSA uses its calibrated A (src/data/synthesis.ts)',
   isApproximate: true,
 } as const;

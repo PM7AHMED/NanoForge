@@ -1,10 +1,12 @@
 export { bhmie, dipoleEfficiencies, type MieEfficiencies } from './bhmie';
+export { broadenInEnergy } from './broadening';
 export { Complex } from './complex';
 export {
   cacheDiameter,
   clearCrossSectionCache,
   crossSectionCacheSize,
   crossSectionsCached,
+  DEFAULT_MEDIUM_INDEX,
   sphereCrossSections,
   type CrossSections,
 } from './crossSections';
@@ -19,5 +21,5 @@ export {
 } from './distribution';
 export { WAVELENGTHS_NM, WL_MAX_NM, WL_MIN_NM, WL_STEP_NM } from './grid';
 export { nkOnGrid, type NkGrid } from './opticalConstants';
-export { findLambdaMax, localMaxima, type Peak } from './peaks';
+export { findLambdaMax, localMaxima, peakFwhm, type Peak } from './peaks';
 export { spectrum, type Spectrum, type SpectrumInput } from './spectrum';

@@ -14,7 +14,8 @@ import { formatNumber } from '../../lib/units';
 const TEMP_SWATCH: Record<ExperimentId, string> = {
   'ag-nabh4': '#E3C23F',
   'au-turkevich': '#9C1F3D',
-  'pt-nabh4': '#4B3424',
+  // Pt: the colour engine's flask colour at the default settings after 30 min.
+  'pt-nabh4': '#BE975A',
 };
 
 function expectedSize(experiment: Experiment): string {

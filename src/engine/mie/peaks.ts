@@ -46,3 +46,34 @@ export function findLambdaMax(
   const shift = den !== 0 ? (0.5 * (y0 - y2)) / den : 0;
   return { wl: (wl[best] as number) + shift * step, value: y1, index: best };
 }
+
+/**
+ * Full width at half maximum of the peak at `peakIndex`, nm: the distance
+ * between the two half-height crossings on either side, each found by
+ * linear interpolation between grid points. Null when the curve does not
+ * fall to half height on both sides within the grid.
+ */
+export function peakFwhm(wl: ArrayLike<number>, y: ArrayLike<number>, peakIndex: number): number | null {
+  const half = (y[peakIndex] as number) / 2;
+  const crossing = (i: number, j: number): number => {
+    const yi = y[i] as number;
+    const yj = y[j] as number;
+    const f = (half - yi) / (yj - yi);
+    return (wl[i] as number) + f * ((wl[j] as number) - (wl[i] as number));
+  };
+  let left: number | null = null;
+  for (let i = peakIndex; i > 0; i--) {
+    if ((y[i - 1] as number) <= half) {
+      left = crossing(i - 1, i);
+      break;
+    }
+  }
+  let right: number | null = null;
+  for (let i = peakIndex; i < y.length - 1; i++) {
+    if ((y[i + 1] as number) <= half) {
+      right = crossing(i, i + 1);
+      break;
+    }
+  }
+  return left === null || right === null ? null : right - left;
+}

@@ -3,7 +3,7 @@ import type { MieWorkerApi } from './mie.worker';
 
 let remote: Remote<MieWorkerApi> | null = null;
 
-/** The shared Mie worker, started on first use. */
+/** The shared engine worker (Mie and synthesis), started on first use. */
 export function mieWorker(): Remote<MieWorkerApi> {
   if (!remote) {
     const worker = new Worker(new URL('./mie.worker.ts', import.meta.url), { type: 'module' });

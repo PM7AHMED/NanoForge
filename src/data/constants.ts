@@ -11,4 +11,6 @@ export const CONSTANTS = {
   hcEvNm: { value: 1239.84198, unit: 'eV·nm', source: SRC_CODATA, isApproximate: false },
   /** Reduced Planck constant in eV·s. */
   hbarEvS: { value: 6.582119569e-16, unit: 'eV·s', source: SRC_CODATA, isApproximate: false },
+  /** Molar gas constant R = N_A·k, J/(mol·K) (exact in the 2019 SI). */
+  gasConstant: { value: 8.314462618, unit: 'J/(mol·K)', source: SRC_CODATA, isApproximate: false },
 } satisfies Record<string, Quantity>;

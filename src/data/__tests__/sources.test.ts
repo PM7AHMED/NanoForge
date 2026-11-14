@@ -1,10 +1,22 @@
 import { describe, expect, it } from 'vitest';
+import { CIE_1931_2DEG, CIE_D65, CIELAB, SRGB } from '../color';
 import { CONSTANTS } from '../constants';
 import { DAMPING_A, DRUDE } from '../drude';
 import { EXPERIMENTS } from '../experiments';
 import { WATER } from '../medium';
 import { METALS } from '../metals';
 import { REAGENT_IDS, REAGENTS } from '../reagents';
+import {
+  AG_MODEL,
+  AGGREGATE_BANDS,
+  AU_MODEL,
+  COLLOID_STABILITY,
+  ELECTRON_BALANCE,
+  PRECURSOR_BANDS,
+  PT_MODEL,
+  SIMULATION,
+  VIEWS,
+} from '../synthesis';
 
 /**
  * CLAUDE.md rule 2: no invented numbers.
@@ -43,6 +55,19 @@ describe('every value in the data files has a source', () => {
     ['WATER', WATER],
     ['DRUDE', DRUDE],
     ['DAMPING_A', DAMPING_A],
+    ['ELECTRON_BALANCE', ELECTRON_BALANCE],
+    ['AG_MODEL', AG_MODEL],
+    ['AU_MODEL', AU_MODEL],
+    ['PT_MODEL', PT_MODEL],
+    ['PRECURSOR_BANDS', PRECURSOR_BANDS],
+    ['AGGREGATE_BANDS', AGGREGATE_BANDS],
+    ['COLLOID_STABILITY', COLLOID_STABILITY],
+    ['SIMULATION', SIMULATION],
+    ['VIEWS', VIEWS],
+    ['SRGB', SRGB],
+    ['CIELAB', CIELAB],
+    ['CIE_1931_2DEG', { value: 'table', source: CIE_1931_2DEG.source, isApproximate: CIE_1931_2DEG.isApproximate }],
+    ['CIE_D65', { value: 'table', source: CIE_D65.source, isApproximate: CIE_D65.isApproximate }],
   ])('%s', (name, data) => {
     const missing: string[] = [];
     findUnsourced(data, name, missing);
@@ -68,6 +93,25 @@ describe('every value in the data files has a source', () => {
     for (const exp of Object.values(EXPERIMENTS)) {
       expect(exp.source.length).toBeGreaterThan(0);
       expect(typeof exp.isApproximate).toBe('boolean');
+    }
+  });
+});
+
+describe('calibrated parameters', () => {
+  it('are approximate and name what they were fitted to', () => {
+    const calibrated: unknown[] = [];
+    const walk = (node: unknown) => {
+      if (Array.isArray(node)) return node.forEach(walk);
+      if (node === null || typeof node !== 'object') return;
+      const r = node as Record<string, unknown>;
+      if (r.calibrated === true) calibrated.push(r);
+      Object.values(r).forEach(walk);
+    };
+    walk([AG_MODEL, AU_MODEL, PT_MODEL]);
+    expect(calibrated.length).toBeGreaterThanOrEqual(5);
+    for (const c of calibrated as { isApproximate: boolean; calibrationTarget: string }[]) {
+      expect(c.isApproximate).toBe(true);
+      expect(c.calibrationTarget.length).toBeGreaterThan(10);
     }
   });
 });

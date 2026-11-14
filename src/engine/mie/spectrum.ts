@@ -1,5 +1,5 @@
 import { METALS, type MetalId } from '../../data/metals';
-import { crossSectionsCached } from './crossSections';
+import { crossSectionsCached, DEFAULT_MEDIUM_INDEX } from './crossSections';
 import { lognormalBins, particleNumberDensity } from './distribution';
 import { WAVELENGTHS_NM } from './grid';
 
@@ -17,6 +17,12 @@ export interface SpectrumInput {
   dilutionFactor: number;
   /** Surface-damping factor A (dimensionless). */
   dampingA: number;
+  /**
+   * Local refractive index around the particles (default 1.333, water).
+   * A value above water stands in for a ligand shell such as the MSA
+   * thiolate layer on Ag; see docs/model.md.
+   */
+  nLocal?: number;
   /** Number of size bins (at least 40). */
   bins?: number;
 }
@@ -33,7 +39,8 @@ export interface Spectrum {
 }
 
 /**
- * UV-Vis extinction spectrum of a polydisperse colloid in water.
+ * UV-Vis extinction spectrum of a polydisperse colloid in water (or in a
+ * medium of index `nLocal`).
  *
  *   A(λ) = N·⟨C_ext(λ)⟩·L / ln(10)
  *
@@ -46,6 +53,8 @@ export function spectrum(input: SpectrumInput): Spectrum {
   if (!(dilutionFactor >= 1)) throw new RangeError('dilution factor must be ≥ 1');
   if (!(pathCm > 0)) throw new RangeError('path length must be > 0');
   if (!(metalMolPerL >= 0)) throw new RangeError('concentration must be ≥ 0');
+  const nLocal = input.nLocal ?? DEFAULT_MEDIUM_INDEX;
+  if (!(nLocal >= 1 && nLocal <= 2)) throw new RangeError(`nLocal must be within 1–2, got ${nLocal}`);
 
   const bins = lognormalBins(dMedian, sigmaG, input.bins);
   const len = WAVELENGTHS_NM.length;
@@ -54,7 +63,7 @@ export function spectrum(input: SpectrumInput): Spectrum {
 
   bins.diameters.forEach((d, b) => {
     const w = bins.weights[b] as number;
-    const cs = crossSectionsCached(metal, d, dampingA);
+    const cs = crossSectionsCached(metal, d, dampingA, nLocal);
     for (let i = 0; i < len; i++) {
       cext[i] = (cext[i] as number) + w * (cs.ext[i] as number);
       csca[i] = (csca[i] as number) + w * (cs.sca[i] as number);

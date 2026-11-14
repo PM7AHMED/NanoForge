@@ -49,3 +49,14 @@ export interface Param {
   source: string;
   isApproximate: boolean;
 }
+
+/**
+ * A model parameter fitted in NanoForge so that the simulation reproduces a
+ * reference measurement. Always approximate; `calibrationTarget` says what it
+ * was fitted to (see docs/model.md).
+ */
+export interface CalibratedQuantity extends Quantity {
+  calibrated: true;
+  isApproximate: true;
+  calibrationTarget: string;
+}

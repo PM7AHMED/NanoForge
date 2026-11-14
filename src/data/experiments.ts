@@ -59,12 +59,12 @@ export interface Experiment {
   expected: ExpectedResult;
 }
 
-const SRC_ORBAEK = 'Orbaek et al., J. Chem. Educ. (2015), DOI: 10.1021/ed500036b';
-const SRC_TURKEVICH_FRENS =
+export const SRC_ORBAEK = 'Orbaek et al., J. Chem. Educ. (2015), DOI: 10.1021/ed500036b';
+export const SRC_TURKEVICH_FRENS =
   'Turkevich, Stevenson & Hillier, Discuss. Faraday Soc. 11 (1951) 55; Frens, Nature Phys. Sci. 241 (1973) 20';
 const SRC_CITRATE_1PCT = `${SRC_TURKEVICH_FRENS}; ${SRC_ORBAEK}, Lesson Plan 2 (38.8 mM = 1% w/v anhydrous trisodium citrate)`;
-const SRC_PT_TEACHING = 'قيم تعليمية نموذجية (تقريبية، غير منقولة عن مرجع بعينه)';
-const SRC_SESSION = 'إعداد جلسة المحاكاة في NanoForge (تصميم المقرر)';
+export const SRC_PT_TEACHING = 'قيم تعليمية نموذجية (تقريبية، غير منقولة عن مرجع بعينه)';
+export const SRC_SESSION = 'إعداد جلسة المحاكاة في NanoForge (تصميم المقرر)';
 
 const celsius = (c: number) => c + 273.15;
 const mL = (v: number) => v * 1e-3;
@@ -402,7 +402,7 @@ export const EXPERIMENTS: Record<ExperimentId, Experiment> = {
     ...session(),
     expected: {
       diameter: { min: 2, max: 4, unit: 'nm', source: SRC_PT_TEACHING, isApproximate: true },
-      colorAr: { value: 'بني داكن', source: SRC_PT_TEACHING, isApproximate: true },
+      colorAr: { value: 'بني', source: SRC_PT_TEACHING, isApproximate: true },
       lambdaMax: { value: null, unit: 'nm', source: SRC_PT_TEACHING, isApproximate: true },
     },
   },
