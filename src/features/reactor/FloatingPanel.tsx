@@ -15,6 +15,8 @@ export function FloatingPanel({ title, aside, className, children }: FloatingPan
   const id = useId();
   return (
     <section
+      // The reactor measures panels to keep the scene's subject clear of them (safe area).
+      data-reactor-panel=""
       aria-labelledby={`${id}-title`}
       className={cx(
         'pointer-events-auto flex min-h-0 flex-col rounded-panel border border-line bg-bg/75 shadow-panel backdrop-blur-glass',

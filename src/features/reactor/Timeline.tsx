@@ -19,6 +19,7 @@ export function Timeline({ t, durationS, className }: TimelineProps) {
   const pos = (s: number) => (durationS > 0 ? (Math.min(Math.max(s, 0), durationS) / durationS) * 100 : 0);
   return (
     <div
+      data-reactor-timeline=""
       className={cx('pointer-events-auto rounded-panel border border-line bg-bg/75 px-5 pb-2 pt-3 shadow-panel backdrop-blur-glass', className)}
       role="group"
       aria-label={`الخط الزمني: ${formatNumber(toDisplay(t, 'min'), 1)} من ${formatNumber(toDisplay(durationS, 'min'), 0)} دقيقة`}

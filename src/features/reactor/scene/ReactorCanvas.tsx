@@ -14,7 +14,6 @@ import { Flask } from './Flask';
 import { HoverTool } from './Hover';
 import {
   CAMERA_FOV,
-  cameraPose,
   CLAMP_HEIGHT,
   FLASK_XZ,
   flaskTop,
@@ -23,7 +22,10 @@ import {
   PLATE_TOP,
   RACK,
   SCENE_COLORS,
+  STAND,
   type CameraCommand,
+  type SafeArea,
+  type SetGeometry,
 } from './layout';
 import { QualityContext, type ReactorDevHooks, type Tier } from './quality';
 import { Steam } from './Steam';
@@ -184,11 +186,13 @@ export interface ReactorSceneProps {
   /** Animations run (stir bar, vortex, steam) only while the run is playing. */
   running: boolean;
   camera: CameraCommand | null;
+  /** Part of the canvas not covered by the floating panels or the timeline, CSS px. */
+  safe: SafeArea | null;
   /** WebGL context lost: the page switches to the 2D view. */
   onContextLost: () => void;
 }
 
-function Scene({ setup, volumeL, liquidHex, liquidAbsorbance, running, camera }: Omit<ReactorSceneProps, 'onContextLost'>) {
+function Scene({ setup, volumeL, liquidHex, liquidAbsorbance, running, camera, safe }: Omit<ReactorSceneProps, 'onContextLost'>) {
   const [fx, fz] = FLASK_XZ;
   const height = flaskTop(setup.flask);
   const shape = useMemo(() => flaskShape(setup.flask), [setup.flask]);
@@ -196,6 +200,33 @@ function Scene({ setup, volumeL, liquidHex, liquidAbsorbance, running, camera }:
   const tipY = PLATE_TOP + height + 1.6;
   const tool = setup.tool;
   const clampY = tipY + CLAMP_HEIGHT[tool];
+  const geometry: SetGeometry = useMemo(
+    () => ({
+      fx,
+      fz,
+      plateTop: PLATE_TOP,
+      flaskHeight: height,
+      tipY,
+      keyPoints: [
+        // The tip with a little of the burette above it.
+        [fx, tipY + 2, fz],
+        [fx - outerR, PLATE_TOP + height, fz],
+        [fx + outerR, PLATE_TOP + height, fz],
+        // Hot plate: front corners, bottom and top.
+        ...[-1, 1].flatMap((sx) => [
+          [(sx * HOTPLATE.width) / 2, 0, HOTPLATE.depth / 2] as [number, number, number],
+          [(sx * HOTPLATE.width) / 2, HOTPLATE.feet + HOTPLATE.height, HOTPLATE.depth / 2] as [number, number, number],
+        ]),
+        // Rack (turned front to back) with its vials.
+        [RACK.x - RACK.depth / 2, 0, RACK.z + RACK.width / 2],
+        [RACK.x + RACK.depth / 2, 0, RACK.z + RACK.width / 2],
+        [RACK.x - RACK.depth / 2, RACK.height + 5.5, RACK.z - RACK.width / 2],
+        // Front-left corner of the stand's base.
+        [STAND.x - STAND.base.width / 2, 0, STAND.z - STAND.base.behind + STAND.base.depth],
+      ],
+    }),
+    [fx, fz, height, tipY, outerR],
+  );
 
   return (
     <>
@@ -239,11 +270,11 @@ function Scene({ setup, volumeL, liquidHex, liquidAbsorbance, running, camera }:
       </group>
       <Clamp to={[fx, clampY, fz]} />
 
-      <HoverTool info={toolInfo('rack', setup)} anchor={[RACK.x + RACK.width / 2 + 0.5, 4, RACK.z]} side="right">
+      <HoverTool info={toolInfo('rack', setup)} anchor={[RACK.x - RACK.depth / 2 - 0.5, 4, RACK.z]} side="left">
         <VialRack count={setup.vialCount} />
       </HoverTool>
 
-      <CameraRig command={camera} flaskHeight={height} plateTop={PLATE_TOP} />
+      <CameraRig command={camera} geometry={geometry} safe={safe} />
       <DrawOnMount />
     </>
   );
@@ -251,7 +282,6 @@ function Scene({ setup, volumeL, liquidHex, liquidAbsorbance, running, camera }:
 
 /** The reactor's WebGL canvas. Default export so the page can load three.js lazily. */
 export default function ReactorCanvas({ onContextLost, ...props }: ReactorSceneProps) {
-  const initial = cameraPose('overview', flaskTop(props.setup.flask), PLATE_TOP);
   const [tier, setTier] = useState<Tier>('high');
   return (
     <Canvas
@@ -263,7 +293,8 @@ export default function ReactorCanvas({ onContextLost, ...props }: ReactorSceneP
       flat
       shadows="percentage"
       gl={{ antialias: false, powerPreference: 'high-performance', stencil: false }}
-      camera={{ position: initial.position, fov: CAMERA_FOV, near: 0.5, far: 900 }}
+      // CameraRig places the camera from the safe area on mount.
+      camera={{ position: [20, 30, 70], fov: CAMERA_FOV, near: 0.5, far: 1200 }}
       onCreated={({ gl }) => {
         gl.domElement.addEventListener('webglcontextlost', (e) => {
           e.preventDefault();

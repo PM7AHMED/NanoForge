@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '../../components/ui';
 import { EXPERIMENTS } from '../../data/experiments';
 import { cx } from '../../lib/cx';
@@ -11,7 +11,8 @@ import { Fallback2D } from './Fallback2D';
 import { liquidOpacity, reactorSetup, type Speed } from './reactorSetup';
 import { ReadingsPanel, type Readings } from './ReadingsPanel';
 import { detectRenderSupport, type RenderSupport } from './renderSupport';
-import type { CameraCommand, CameraView } from './scene/layout';
+import { measureSafeArea } from './safeArea';
+import type { CameraCommand, CameraView, SafeArea } from './scene/layout';
 import { Timeline } from './Timeline';
 
 const ReactorCanvas = lazy(() => import('./scene/ReactorCanvas'));
@@ -47,6 +48,25 @@ export function ReactorPage() {
   const [liquidHex, setLiquidHex] = useState(CLEAR_SOLUTION.hex);
   const [absorbance, setAbsorbance] = useState(CLEAR_SOLUTION.absorbance);
   const [view, setView] = useState<MobileView>('scene');
+
+  // The stage area not covered by the panels or the timeline, kept current on resize and panel collapse.
+  const stageRef = useRef<HTMLDivElement>(null);
+  const [safe, setSafe] = useState<SafeArea | null>(null);
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    const update = () => {
+      const next = measureSafeArea(stage, window.matchMedia('(min-width: 768px)').matches);
+      // Whole-pixel comparison, so sub-pixel layout noise does not re-frame the camera.
+      const key = (a: SafeArea | null) => JSON.stringify(a, (_, v: unknown) => (typeof v === 'number' ? Math.round(v) : v));
+      setSafe((prev) => (key(prev) === key(next) ? prev : next));
+    };
+    const ro = new ResizeObserver(update);
+    ro.observe(stage);
+    stage.querySelectorAll('[data-reactor-panel], [data-reactor-timeline]').forEach((el) => ro.observe(el));
+    update();
+    return () => ro.disconnect();
+  }, [view, support.mode]);
 
   const opacity = liquidOpacity(absorbance);
   const volumeL = setup.initialVolumeL;
@@ -87,7 +107,7 @@ export function ReactorPage() {
         ) : null}
       </header>
 
-      <div className="relative min-h-0 flex-1 overflow-hidden rounded-panel border border-line bg-[#0b1220]">
+      <div ref={stageRef} className="relative min-h-0 flex-1 overflow-hidden rounded-panel border border-line bg-[#0b1220]">
         {is3d ? (
           <Suspense fallback={<p className="absolute inset-0 grid place-items-center text-sm text-ink-muted">جارٍ تحميل المشهد…</p>}>
             <ReactorCanvas
@@ -97,6 +117,7 @@ export function ReactorPage() {
               liquidAbsorbance={absorbance}
               running={running}
               camera={camera}
+              safe={safe}
               onContextLost={() =>
                 setSupport({ mode: '2d', reasonAr: 'توقّف الرسم ثلاثي الأبعاد، فيُعرض المفاعل رسماً ثنائي الأبعاد.' })
               }
@@ -108,7 +129,8 @@ export function ReactorPage() {
 
         {/* Floating panels: HTML over the canvas; the gaps between them let the pointer reach the scene. */}
         <div className="pointer-events-none absolute inset-3 flex flex-col gap-3">
-          <div className="flex min-h-0 flex-1 items-start justify-between gap-3">
+          {/* Phones: the open panel is a bottom sheet above the timeline. */}
+          <div className="flex min-h-0 flex-1 items-start justify-between gap-3 max-md:items-end">
             <ControlPanel
               experiment={experiment}
               params={params}
@@ -117,11 +139,11 @@ export function ReactorPage() {
               onReset={() => setRunning(false)}
               speed={speed}
               onSpeed={setSpeed}
-              className={cx('max-h-full w-full md:w-[290px] xl:w-[320px]', view === 'control' ? 'flex' : 'max-md:hidden')}
+              className={cx('max-h-full w-full max-md:max-h-[60%] md:w-[290px] xl:w-[320px]', view === 'control' ? 'flex' : 'max-md:hidden')}
             />
             <ReadingsPanel
               r={readings}
-              className={cx('max-h-full w-full md:w-[250px] xl:w-[280px]', view === 'readings' ? 'flex' : 'max-md:hidden')}
+              className={cx('max-h-full w-full max-md:max-h-[60%] md:w-[250px] xl:w-[280px]', view === 'readings' ? 'flex' : 'max-md:hidden')}
             />
           </div>
           <div className="flex shrink-0 items-end gap-3">

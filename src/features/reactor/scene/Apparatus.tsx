@@ -18,7 +18,7 @@ export function Stand() {
         args={[base.width, base.height, base.depth]}
         radius={0.35}
         smoothness={3}
-        position={[0, base.height / 2, base.depth / 2 - 4]}
+        position={[0, base.height / 2, base.depth / 2 - base.behind]}
         castShadow
         receiveShadow
       >
@@ -156,7 +156,7 @@ export function VialRack({ count }: { count: number }) {
   const pitch = (RACK.width - 2) / n;
   const vialR = Math.min(0.95, pitch * 0.38);
   return (
-    <group position={[RACK.x, 0, RACK.z]}>
+    <group position={[RACK.x, 0, RACK.z]} rotation={[0, RACK.rotationY, 0]}>
       <RoundedBox args={[RACK.width, RACK.height, RACK.depth]} radius={0.3} smoothness={3} position={[0, RACK.height / 2, 0]} castShadow receiveShadow>
         <meshPhysicalMaterial color="#e7eaee" roughness={0.6} />
       </RoundedBox>

@@ -2,6 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { ERLENMEYERS } from '../../../data/apparatus';
 import { defaultSimParams } from '../../../engine/synthesis';
 import { flaskFor, flaskShape, heightForVolume, innerProfile, radiusAt, volumeBelow } from '../flaskGeometry';
+import {
+  framePose,
+  projectToFrame,
+  safeAreaOffset,
+  visibleHeight,
+  type CameraPose,
+  type Frame,
+  type SetGeometry,
+} from '../scene/layout';
+import { safeAreaFrom } from '../safeArea';
 import { attenuationDistance, liquidOpacity, meanVisibleAbsorbance, reactorSetup } from '../reactorSetup';
 
 describe('Erlenmeyer flask geometry', () => {
@@ -105,5 +115,131 @@ describe('liquid attenuation (Beer–Lambert)', () => {
   it('stays finite for clear water and bad input', () => {
     expect(attenuationDistance(0, 8)).toBeCloseTo(800, 6);
     expect(attenuationDistance(Number.NaN, 8)).toBeCloseTo(800, 6);
+  });
+});
+
+describe('reactor camera framing', () => {
+  // 250 mL flask on the hot plate, burette tip 1.6 cm above the rim; key points as the scene builds them.
+  const g: SetGeometry = {
+    fx: 0,
+    fz: -3.5,
+    plateTop: 11.3,
+    flaskHeight: 14.5,
+    tipY: 27.4,
+    keyPoints: [
+      [0, 28.4, -3.5],
+      [-4.25, 25.8, -3.5],
+      [4.25, 25.8, -3.5],
+      [-10, 0, 14],
+      [10, 0, 14],
+      [-10, 10.8, 14],
+      [10, 10.8, 14],
+      [-23.5, 0, 8.5],
+      [-18, 0, 8.5],
+      [-23.5, 8.7, -6.5],
+      [-16, 0, -16],
+    ],
+  };
+  const wide: Frame = { width: 1870, height: 880, safe: { left: 300, top: 0, right: 1530, bottom: 810 } };
+  const narrow: Frame = { width: 1318, height: 620, safe: { left: 300, top: 0, right: 990, bottom: 560 } };
+  const geom = (p: CameraPose) => {
+    const dx = p.position[0] - p.target[0];
+    const dy = p.position[1] - p.target[1];
+    const dz = p.position[2] - p.target[2];
+    const d = Math.hypot(dx, dy, dz);
+    return { d, tilt: (Math.asin(dy / d) * 180) / Math.PI };
+  };
+  const allClear = (p: CameraPose, f: Frame) =>
+    g.keyPoints.every((k) => {
+      const s = projectToFrame(k, p, f);
+      return s !== null && s[0] >= f.safe.left && s[0] <= f.safe.right && s[1] >= f.safe.top && s[1] <= f.safe.bottom;
+    });
+
+  it('makes the flask the hero when the safe area allows it', () => {
+    const tall: Frame = { width: 1870, height: 1000, safe: { left: 100, top: 0, right: 1770, bottom: 960 } };
+    const p = framePose('overview', g, tall);
+    const share = g.flaskHeight / visibleHeight(geom(p).d);
+    expect(share).toBeGreaterThanOrEqual(0.35);
+    expect(share).toBeLessThanOrEqual(0.4);
+    expect(allClear(p, tall)).toBe(true);
+  });
+
+  it('backs off until every key point is in the safe area', () => {
+    for (const f of [wide, narrow]) {
+      const p = framePose('overview', g, f);
+      expect(allClear(p, f)).toBe(true);
+      expect(g.flaskHeight / visibleHeight(geom(p).d)).toBeGreaterThan(0.2);
+    }
+  });
+
+  it('projects the target to the centre of the safe area', () => {
+    const p = framePose('overview', g, wide);
+    const s = projectToFrame(p.target, p, wide) as [number, number];
+    expect(s[0]).toBeCloseTo((300 + 1530) / 2, 6);
+    expect(s[1]).toBeCloseTo(405, 6);
+  });
+
+  it('looks down gently, from about shoulder height', () => {
+    const p = framePose('overview', g, wide);
+    const { tilt } = geom(p);
+    expect(tilt).toBeGreaterThanOrEqual(8);
+    expect(tilt).toBeLessThanOrEqual(12);
+    expect(p.position[1]).toBeGreaterThan(g.plateTop + 0.4 * g.flaskHeight);
+    expect(p.position[1]).toBeLessThan(g.plateTop + g.flaskHeight * 1.5);
+  });
+
+  it('fills the safe area with the flask and tip in the close-up', () => {
+    const p = framePose('flask', g, wide);
+    const { d } = geom(p);
+    const safeShare = (wide.safe.bottom - wide.safe.top) / wide.height;
+    const span = g.tipY + 1.5 - (g.plateTop - 1);
+    expect(span / (visibleHeight(d) * safeShare)).toBeCloseTo(0.85, 6);
+    expect(d).toBeLessThan(geom(framePose('overview', g, wide)).d);
+  });
+
+  it('centres the target in the safe area', () => {
+    const [ox, oy] = safeAreaOffset(wide);
+    expect(wide.width / 2 - ox).toBeCloseTo((300 + 1530) / 2, 9);
+    expect(wide.height / 2 - oy).toBeCloseTo(405, 9);
+  });
+
+  it('lets the low set use the width under panels that end higher up', () => {
+    const base = { width: 1318, height: 620 };
+    const safe = { left: 300, top: 0, right: 990, bottom: 560 };
+    const tall = [
+      { left: 0, top: 0, right: 300, bottom: 620 },
+      { left: 990, top: 0, right: 1318, bottom: 620 },
+    ];
+    const short = tall.map((o) => ({ ...o, bottom: 200 }));
+    const blocked = geom(framePose('overview', g, { ...base, safe: { ...safe, obstacles: tall } })).d;
+    const free = geom(framePose('overview', g, { ...base, safe: { ...safe, obstacles: short } })).d;
+    expect(free).toBeLessThan(blocked);
+  });
+});
+
+describe('reactor safe area', () => {
+  const stage = { width: 1600, height: 900 };
+  const timeline = { left: 12, top: 820, right: 1588, bottom: 888 };
+  const readings = { left: 12, top: 12, right: 292, bottom: 500 };
+  const control = { left: 1268, top: 12, right: 1588, bottom: 700 };
+
+  it('lies between the open panels and above the timeline', () => {
+    const s = safeAreaFrom(stage, [readings, control], timeline, true);
+    expect(s).toMatchObject({ left: 304, top: 0, right: 1256, bottom: 808 });
+    expect(s.obstacles).toHaveLength(2);
+  });
+
+  it('frees a side when its panel folds to the title bar', () => {
+    const folded = { ...control, bottom: 60 };
+    const s = safeAreaFrom(stage, [readings, folded], timeline, true);
+    expect(s.right).toBe(1600);
+    expect(s.top).toBe(0);
+    expect(s.obstacles).toHaveLength(2);
+  });
+
+  it('treats panels as bottom sheets on phones', () => {
+    const sheet = { left: 12, top: 400, right: 363, bottom: 808 };
+    const s = safeAreaFrom({ width: 375, height: 900 }, [sheet], timeline, false);
+    expect(s).toMatchObject({ left: 0, top: 0, right: 375, bottom: 388 });
   });
 });

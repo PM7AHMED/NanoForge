@@ -43,7 +43,7 @@ function noiseTexture(mean: number, spread: number, seed = 7): CanvasTexture {
 export function Bench() {
   const roughness = useMemo(() => {
     const t = noiseTexture(0.45, 0.06);
-    t.repeat.set(4, 2);
+    t.repeat.set(24, 4);
     return t;
   }, []);
   useEffect(() => () => roughness.dispose(), [roughness]);
@@ -74,7 +74,7 @@ export function Backdrop() {
   const geometry = useMemo(
     () =>
       cycloramaGeometry({
-        width: 700,
+        width: 1100,
         floorY: -BENCH.thickness - 0.02,
         floorFront: 140,
         curveStart: -60,

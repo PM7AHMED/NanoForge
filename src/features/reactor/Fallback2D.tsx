@@ -64,7 +64,7 @@ export function Fallback2D({ setup, volumeL, liquidHex, liquidOpacity, reasonAr 
         <rect x={-30} y={0} width={70} height={4} fill={SCENE_COLORS.bench} />
 
         {/* Stand and clamp */}
-        <rect x={STAND.x - 6} y={-1} width={12} height={1} fill="#2b3443" />
+        <rect x={STAND.x - STAND.base.width / 2} y={-1} width={STAND.base.width} height={1} fill="#2b3443" />
         <rect x={STAND.x - STAND.rodRadius} y={Y(STAND.rodHeight)} width={STAND.rodRadius * 2} height={STAND.rodHeight} fill={SCENE_COLORS.steel} />
         <rect x={STAND.x} y={Y(clampY) - 0.3} width={-STAND.x} height={0.6} fill={SCENE_COLORS.steel} />
         <rect x={-1} y={Y(clampY) - 0.55} width={2} height={1.1} fill="#c9472f" />
@@ -140,19 +140,20 @@ export function Fallback2D({ setup, volumeL, liquidHex, liquidOpacity, reasonAr 
           </g>
         )}
 
-        {/* Vial rack with empty vials */}
+        {/* Vial rack, turned front to back: seen end-on, its row of vials recedes (back ones drawn higher). */}
         <g>
-          <rect x={RACK.x - RACK.width / 2} y={Y(RACK.height)} width={RACK.width} height={RACK.height} rx={0.3} fill="#e7eaee" />
-          {Array.from({ length: n }, (_, i) => {
-            const x = RACK.x - RACK.width / 2 + 1 + pitch * (i + 0.5);
+          {Array.from({ length: n }, (_, k) => {
+            const i = n - 1 - k;
             const r = Math.min(0.95, pitch * 0.38);
+            const lift = i * 0.35;
             return (
               <g key={i}>
-                <rect x={x - r} y={Y(RACK.height + 4)} width={2 * r} height={5.2} fill="rgb(255 255 255 / 0.06)" stroke={stroke} strokeWidth={0.15} />
-                <rect x={x - r * 1.05} y={Y(RACK.height + 4.4)} width={2.1 * r} height={0.9} fill="#2f3a4a" />
+                <rect x={RACK.x - r} y={Y(RACK.height + 4 + lift)} width={2 * r} height={5.2} fill="rgb(255 255 255 / 0.06)" stroke={stroke} strokeWidth={0.15} />
+                <rect x={RACK.x - r * 1.05} y={Y(RACK.height + 4.4 + lift)} width={2.1 * r} height={0.9} fill="#2f3a4a" />
               </g>
             );
           })}
+          <rect x={RACK.x - RACK.depth / 2} y={Y(RACK.height)} width={RACK.depth} height={RACK.height} rx={0.3} fill="#e7eaee" />
         </g>
       </svg>
       {reasonAr ? <p className="absolute inset-x-0 top-2 mx-auto max-w-[65ch] text-center text-xs text-ink-muted">{reasonAr}</p> : null}
