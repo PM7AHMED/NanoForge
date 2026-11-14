@@ -2,7 +2,6 @@ import { createBrowserRouter } from 'react-router-dom';
 import { ComparePage } from '../features/compare/ComparePage';
 import { DesignerPage } from '../features/designer/DesignerPage';
 import { HomePage } from '../features/home/HomePage';
-import { ReactorPage } from '../features/reactor/ReactorPage';
 import { ReferencesPage } from '../features/references/ReferencesPage';
 import { TemPage } from '../features/tem/TemPage';
 import { UvVisPage } from '../features/uvvis/UvVisPage';
@@ -17,7 +16,15 @@ export const router = createBrowserRouter(
         { index: true, element: <HomePage /> },
         // Tool pages fill the viewport under the navigation (see AppShell and CLAUDE.md, UI layout rules).
         { path: 'designer', element: <DesignerPage />, handle: { tool: true } },
-        { path: 'reactor', element: <ReactorPage /> },
+        {
+          // Lazy: three.js and the scene load only when the reactor is opened.
+          path: 'reactor',
+          handle: { tool: true },
+          lazy: async () => {
+            const { ReactorPage } = await import('../features/reactor/ReactorPage');
+            return { Component: ReactorPage };
+          },
+        },
         { path: 'uvvis', element: <UvVisPage /> },
         { path: 'tem', element: <TemPage /> },
         { path: 'compare', element: <ComparePage /> },

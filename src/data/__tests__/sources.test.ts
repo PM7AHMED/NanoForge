@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { BENCH, ERLENMEYERS, VISIBLE_RANGE } from '../apparatus';
 import { CIE_1931_2DEG, CIE_D65, CIELAB, SRGB } from '../color';
 import { CONSTANTS } from '../constants';
 import { DAMPING_A, DRUDE } from '../drude';
@@ -68,6 +69,9 @@ describe('every value in the data files has a source', () => {
     ['VIEWS', VIEWS],
     ['PREVIEW', PREVIEW],
     ['STOCK_SIZING', STOCK_SIZING],
+    ['ERLENMEYERS', ERLENMEYERS],
+    ['BENCH', BENCH],
+    ['VISIBLE_RANGE', VISIBLE_RANGE],
     ['PPE', PPE],
     ['WASTE', WASTE],
     ['SRGB', SRGB],
