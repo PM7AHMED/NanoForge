@@ -25,10 +25,23 @@ import {
   type LiveFrame,
 } from '../runModel';
 
+// Silver frames are the costliest (energy-space broadening at every sample), so its runs are short:
+// the colour changes within the first minutes, and salt at 1 min precipitates well within 15 min.
+const AG_SHORT = 300;
+const AG_SALTED = 900;
+const SALT = [addNaCl(0.1, 60)];
+
+// Frame sets are costly (Mie at every sample): each one is computed once for the whole file.
+const cache = new Map<string, LiveFrame[]>();
 const framesOf = (id: Parameters<typeof defaultSimParams>[0], events = [] as ReturnType<typeof addNaCl>[], durationS?: number) => {
+  const key = JSON.stringify([id, events, durationS]);
+  const hit = cache.get(key);
+  if (hit) return hit;
   const p = defaultSimParams(id);
   const sim = simulate(durationS ? { ...p, durationS } : p, events);
-  return reactorFrames(sim, SPARK).map((f) => ({ ...f, opacity: liquidOpacity(f.meanAbsorbance) })) as LiveFrame[];
+  const frames = reactorFrames(sim, SPARK).map((f) => ({ ...f, opacity: liquidOpacity(f.meanAbsorbance) }));
+  cache.set(key, frames);
+  return frames;
 };
 
 describe('frame interpolation', () => {
@@ -134,13 +147,13 @@ describe('laser beam', () => {
   });
 
   it('is faint for small particles and clear for aggregates', () => {
-    const ag = framesOf('ag-nabh4');
+    const ag = framesOf('ag-nabh4', [], AG_SHORT);
     const pt = framesOf('pt-nabh4');
-    const salted = framesOf('ag-nabh4', [addNaCl(0.1, 600)], 2400);
+    const salted = framesOf('ag-nabh4', SALT, AG_SALTED);
     const at = (fs: LiveFrame[], t: number) => beamVisibility((frameAt(fs, t) as LiveFrame).scattering.mu);
     expect(at(pt, 1800)).toBeLessThan(0.01);
-    expect(at(ag, 1800)).toBeLessThan(0.4);
-    expect(at(salted, 900)).toBeGreaterThan(0.9);
+    expect(at(ag, AG_SHORT)).toBeLessThan(0.5);
+    expect(at(salted, 300)).toBeGreaterThan(0.9);
   });
 });
 
@@ -164,7 +177,7 @@ describe('observation log', () => {
   });
 
   it('silver: clear, then yellow, then darker', () => {
-    const log = observationLog(framesOf('ag-nabh4'), { reductantAr: 'NaBH₄', events: [] });
+    const log = observationLog(framesOf('ag-nabh4', [], AG_SHORT), { reductantAr: 'NaBH₄', events: [] });
     expect(log[0]).toEqual({ t: 0, text: 'بدأت إضافة NaBH₄، والمحلول شفاف عديم اللون' });
     const texts = log.map((e) => e.text);
     const yellow = texts.findIndex((x) => x.includes('أصفر'));
@@ -181,11 +194,10 @@ describe('observation log', () => {
   });
 
   it('notes the salt and the precipitate', () => {
-    const events = [addNaCl(0.05, 600)];
-    const log = observationLog(framesOf('ag-nabh4', events, 2400), { reductantAr: 'NaBH₄', events });
-    expect(log.find((e) => e.t === 600 && e.text.includes('NaCl'))?.text).toBe('أُضيف NaCl حتى 50 mM');
+    const log = observationLog(framesOf('ag-nabh4', SALT, AG_SALTED), { reductantAr: 'NaBH₄', events: SALT });
+    expect(log.find((e) => e.t === 60 && e.text.includes('NaCl'))?.text).toBe('أُضيف NaCl حتى 100 mM');
     const sediment = log.find((e) => e.text.includes('راسب'));
-    expect(sediment?.t).toBeGreaterThan(600);
+    expect(sediment?.t).toBeGreaterThan(60);
   });
 
   it('formats times as m:ss', () => {

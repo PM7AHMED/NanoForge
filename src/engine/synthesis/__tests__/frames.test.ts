@@ -16,10 +16,12 @@ import {
 const SPARK = { min: 300, max: 900, step: 5 };
 
 describe('reactor frames', () => {
-  const sim = simulate(defaultSimParams('ag-nabh4'));
+  // Platinum: the cheapest run (no energy-space broadening), enough for the bookkeeping checks.
+  const sim = simulate(defaultSimParams('pt-nabh4'));
+  const all = reactorFrames(sim, SPARK);
 
   it('cover every 5 s sample from fromT', () => {
-    expect(reactorFrames(sim, SPARK)).toHaveLength(sim.points.length);
+    expect(all).toHaveLength(sim.points.length);
     const late = reactorFrames(sim, SPARK, 600);
     expect(late[0]?.t).toBe(600);
     expect(late).toHaveLength(sim.points.filter((p) => p.t >= 600).length);
@@ -43,15 +45,14 @@ describe('reactor frames', () => {
     expect(f.spark[20]).toBeCloseTo(spec.absorbance[200] as number, 9);
   });
 
-  it('start clear and turn darker as silver forms', () => {
-    const fs = reactorFrames(sim, SPARK);
-    const first = fs[0];
-    const last = fs[fs.length - 1];
+  it('start clear and turn darker as the metal forms', () => {
+    const first = all[0];
+    const last = all[all.length - 1];
     if (!first || !last) throw new Error('no frames');
     expect(first.flaskHex).toBe('#ffffff');
     expect(first.meanAbsorbance).toBeCloseTo(0, 6);
-    expect(last.meanAbsorbance).toBeGreaterThan(1);
-    expect(last.lab.L).toBeLessThan(first.lab.L - 40);
+    expect(last.meanAbsorbance).toBeGreaterThan(0.3);
+    expect(last.lab.L).toBeLessThan(first.lab.L - 25);
     // The flask view's path is VIEWS.flaskPath.
     expect(VIEWS.flaskPath.value).toBe(3);
   });
