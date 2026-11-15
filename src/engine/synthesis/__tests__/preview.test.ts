@@ -84,10 +84,11 @@ describe('colour strip and peak width', () => {
     expect(Math.sqrt(p.strip[1]!.t)).toBeCloseTo(Math.sqrt(30 * MIN) / 24, 9);
   });
 
-  it('Au default: FWHM from the red side (2×HWHM); Ag default: full FWHM ≈ 87 nm', () => {
+  it('paper method: Au default measured on both sides above the baseline; Ag default FWHM ≈ 87 nm', () => {
     const au = previewOutcome(defaultSimParams('au-turkevich')).final;
-    expect(au.fwhmMethod).toBe('red-hwhm');
-    expect(au.fwhm).not.toBeNull();
+    expect(au.fwhmMethod).toBe('full');
+    expect(au.fwhm!).toBeGreaterThan(35);
+    expect(au.fwhm!).toBeLessThan(70);
     const ag = previewOutcome(defaultSimParams('ag-nabh4')).final;
     expect(ag.fwhmMethod).toBe('full');
     expect(ag.fwhm!).toBeGreaterThan(84);

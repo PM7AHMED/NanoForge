@@ -1,5 +1,7 @@
 /// <reference lib="webworker" />
 import { expose } from 'comlink';
+import { UVVIS } from '../data/uvvis';
+import { buildPeakTable, type PeakTable } from '../engine/analysis';
 import type { SrgbColor } from '../engine/color';
 import { spectrum, type Spectrum, type SpectrumInput } from '../engine/mie';
 import { liquidOpacity } from '../features/reactor/reactorSetup';
@@ -25,6 +27,20 @@ import {
  * worker's lifetime. The simulation result is plain data: the caller passes
  * it back to getSpectrumAt / getColorAt.
  */
+/** The last simulation /uvvis asked for, so a change of dilution does not re-run it. */
+let measuredKey = '';
+let measuredSim: SimulationResult | null = null;
+const peakTables = new Map<string, PeakTable>();
+
+/** One measured aliquot: absorbance on the full 200–900 nm grid and the cuvette colour. */
+export interface MeasuredSpectrum {
+  t: number;
+  absorbance: Float64Array;
+  /** Precursor band alone (PtCl₆²⁻ / AuCl₄⁻), same grid. */
+  precursor: Float64Array;
+  hex: string;
+}
+
 const api = {
   spectrum(input: SpectrumInput): Spectrum {
     return spectrum(input);
@@ -51,6 +67,41 @@ const api = {
     const sim = simulate(params, events);
     const frames = reactorFrames(sim, spark, fromT).map((f) => ({ ...f, opacity: liquidOpacity(f.meanAbsorbance) }));
     return { sim, frames };
+  },
+  /**
+   * /uvvis: spectra of the aliquots at times `times` for the given dilution and
+   * path. The simulation is reused while the run (params, events) is unchanged.
+   */
+  measureAliquots(
+    params: SimParams,
+    events: SimEvent[],
+    times: number[],
+    view: ViewOptions,
+  ): { optics: SimulationResult['optics']; spectra: MeasuredSpectrum[] } {
+    const key = JSON.stringify([params, events]);
+    if (key !== measuredKey || !measuredSim) {
+      measuredSim = simulate(params, events);
+      measuredKey = key;
+    }
+    const sim = measuredSim;
+    const spectra = times.map((t) => {
+      const s = getSpectrumAt(sim, t, view);
+      return { t, absorbance: s.absorbance, precursor: s.parts.precursor, hex: getColorAt(sim, t, view).hex };
+    });
+    return { optics: sim.optics, spectra };
+  },
+  /** λmax of monodisperse spheres against diameter (Mie), for the size estimate in /uvvis. Cached. */
+  peakTable(metal: 'Ag' | 'Au', optics: { dampingA: number; nLocal: number }): PeakTable {
+    const key = `${metal}|${optics.dampingA}|${optics.nLocal}`;
+    let table = peakTables.get(key);
+    if (!table) {
+      const r = UVVIS.sizeTable[metal];
+      const step = UVVIS.sizeTable.step.value;
+      const diameters = Array.from({ length: Math.floor((r.max - r.min) / step) + 1 }, (_, i) => r.min + i * step);
+      table = buildPeakTable(metal, optics, diameters, UVVIS.peakSearchMin.value);
+      peakTables.set(key, table);
+    }
+    return table;
   },
   /** Headless run summarised for the designer's outcome preview and protocol. */
   previewOutcome(params: SimParams): OutcomePreview {

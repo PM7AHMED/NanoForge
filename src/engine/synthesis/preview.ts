@@ -1,7 +1,7 @@
 import { EXPERIMENTS } from '../../data/experiments';
 import { PREVIEW } from '../../data/synthesis';
-import { peakWidth, type PeakWidthMethod } from '../analysis/peakWidth';
-import { findLambdaMax } from '../mie/peaks';
+import { UVVIS } from '../../data/uvvis';
+import { analyzeSpectrum, type FwhmMethod } from '../analysis/uvvis';
 import { flaskView, getColorAt, getSpectrumAt, stateAt, vialView } from './observe';
 import { simulate } from './simulate';
 import type { SimParams, SimulationResult, SimWarning, SynthesisStatus } from './types';
@@ -22,10 +22,10 @@ export interface OutcomeSample {
   vialHex: string;
   /** Plasmon peak of the diluted aliquot, nm; null when there is none (Pt). */
   lambdaMax: number | null;
-  /** Width of that peak, nm; null when it cannot be measured. */
+  /** Width of that peak, nm (the paper's baseline method); null when it cannot be measured. */
   fwhm: number | null;
   /** How the width was obtained ('red-hwhm' = 2 × the red-side half width). */
-  fwhmMethod: PeakWidthMethod | null;
+  fwhmMethod: FwhmMethod | null;
 }
 
 /** One point of the colour-over-time strip. */
@@ -54,8 +54,12 @@ function sampleAt(sim: SimulationResult, t: number): OutcomeSample {
   const s = stateAt(sim, t);
   const vial = vialView(sim);
   const spec = getSpectrumAt(sim, t, vial);
-  const peak = findLambdaMax(spec.wl, spec.absorbance, PREVIEW.peakSearchMin.value, 900);
-  const width = peak ? peakWidth(spec.wl, spec.absorbance, peak.index, peak.wl) : null;
+  const range = UVVIS.range[sim.metal];
+  const a = analyzeSpectrum(spec.wl, spec.absorbance, {
+    rangeMin: range.min,
+    rangeMax: range.max,
+    peakSearchMin: PREVIEW.peakSearchMin.value,
+  });
   return {
     t,
     X: s.X,
@@ -64,9 +68,9 @@ function sampleAt(sim: SimulationResult, t: number): OutcomeSample {
     status: s.status,
     flaskHex: getColorAt(sim, t, flaskView()).hex,
     vialHex: getColorAt(sim, t, vial).hex,
-    lambdaMax: peak ? peak.wl : null,
-    fwhm: width ? width.fwhm : null,
-    fwhmMethod: width ? width.method : null,
+    lambdaMax: a.kind === 'peak' ? a.lambdaMax : null,
+    fwhm: a.kind === 'peak' ? a.width.fwhm : null,
+    fwhmMethod: a.kind === 'peak' ? a.width.method : null,
   };
 }
 

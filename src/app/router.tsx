@@ -25,7 +25,7 @@ export const router = createBrowserRouter(
             return { Component: ReactorPage };
           },
         },
-        { path: 'uvvis', element: <UvVisPage /> },
+        { path: 'uvvis', element: <UvVisPage />, handle: { tool: true } },
         { path: 'tem', element: <TemPage /> },
         { path: 'compare', element: <ComparePage /> },
         { path: 'references', element: <ReferencesPage /> },

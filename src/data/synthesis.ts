@@ -28,7 +28,7 @@ const SRC_KING_2015 =
   'King, Massicot & McDonagh, Metals 5 (2015) 1454–1461, DOI: 10.3390/met5031454 — UV-Vis of HAuCl₄ in water at pH 1.05: 313 nm, ε = 0.54 × 10⁴ M⁻¹ cm⁻¹';
 const SRC_MURRAY_2014 =
   'Murray, Koch & van Eldik, Dalton Trans. 43 (2014) 6308–6314: ε₂₆₂ = 24,500 M⁻¹ cm⁻¹ for [PtCl₆]²⁻; as cited and re-measured (25,000) by Luty-Błocho et al., Materials 16 (2023) 4630, DOI: 10.3390/ma16134630';
-const CAL_AG_SPECTRUM = `${SRC_ORBAEK}: λmax = 400 nm and FWHM = 87 nm after 30 min`;
+const CAL_AG_SPECTRUM = `${SRC_ORBAEK}: λmax = 400 nm and FWHM = 87 nm after 30 min (FWHM read with the paper's baseline method)`;
 
 const q = (value: number, unit: string, source: string, isApproximate = true): Quantity => ({
   value,
@@ -88,16 +88,16 @@ export const AG_MODEL = {
    * Local refractive index around Ag–MSA particles. Stands in for the
    * thiolate shell, which raises the index the plasmon feels above water.
    */
-  nLocal: cal(1.475, '1', `${SRC_ORBAEK}: λmax = 400 nm after 30 min (allowed range 1.333–1.50)`),
+  nLocal: cal(1.476, '1', `${SRC_ORBAEK}: λmax = 400 nm after 30 min (allowed range 1.333–1.50)`),
   /** Surface-damping factor A for Ag–MSA (thiol binding adds damping); limit 0.5–3. */
   dampingA: cal(3, '1', `${CAL_AG_SPECTRUM} (A held at the 3.0 upper limit)`),
   /**
    * Inhomogeneous broadening (shape and ligand-shell disorder), Gaussian FWHM
    * in photon energy, eV, right after nucleation. Anneals with τ_ripen.
    */
-  broadening0: cal(0.7, 'eV', `${SRC_ORBAEK}: FWHM narrows monotonically from 5 to 30 min`),
+  broadening0: cal(0.8, 'eV', `${SRC_ORBAEK}: FWHM narrows monotonically from 5 to 30 min`),
   /** The same broadening after ripening, eV. */
-  broadeningFinal: cal(0.35, 'eV', CAL_AG_SPECTRUM),
+  broadeningFinal: cal(0.46, 'eV', CAL_AG_SPECTRUM),
 };
 
 // ---------------------------------------------------------------------------

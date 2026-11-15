@@ -7,7 +7,8 @@ import {
   PRECURSOR_BANDS,
   WARNINGS_AR,
 } from '../../../data/synthesis';
-import { findLambdaMax, localMaxima, peakFwhm } from '../../mie/peaks';
+import { analyzeSpectrum } from '../../analysis/uvvis';
+import { findLambdaMax, localMaxima } from '../../mie/peaks';
 import {
   addNaCl,
   agFinalDiameter,
@@ -50,7 +51,9 @@ function withChange(id: ExperimentId, change: (p: SimParams) => void): Simulatio
 function peakAt(s: SimulationResult, t: number) {
   const spec = getSpectrumAt(s, t, vialView(s));
   const p = findLambdaMax(spec.wl, spec.absorbance, 350, 900);
-  return { spec, peak: p, fwhm: p ? peakFwhm(spec.wl, spec.absorbance, p.index) : null };
+  // FWHM with the paper's baseline method, as the calibration (docs/model.md §5.3).
+  const a = analyzeSpectrum(spec.wl, spec.absorbance, { rangeMin: 300, rangeMax: 800, peakSearchMin: 350 });
+  return { spec, peak: p, fwhm: a.kind === 'peak' ? a.width.fwhm : null };
 }
 
 /**
@@ -119,7 +122,7 @@ describe('Ag (NaBH₄ + MSA)', () => {
     expect(agFinalDiameter(0.01)).toBe(25);
   });
 
-  it('default at 30 min: λmax 395–405 nm and FWHM 77–97 nm', () => {
+  it('default at 30 min: λmax 395–405 nm and FWHM 77–97 nm (paper method)', () => {
     const { peak, fwhm } = peakAt(sim('ag-nabh4'), 30 * MIN);
     expect(peak!.wl).toBeGreaterThanOrEqual(395);
     expect(peak!.wl).toBeLessThanOrEqual(405);

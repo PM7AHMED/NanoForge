@@ -21,6 +21,7 @@ import {
   TYNDALL,
   VIEWS,
 } from '../synthesis';
+import { HAISS, UVVIS } from '../uvvis';
 
 /**
  * CLAUDE.md rule 2: no invented numbers.
@@ -70,6 +71,8 @@ describe('every value in the data files has a source', () => {
     ['VIEWS', VIEWS],
     ['TYNDALL', TYNDALL],
     ['PREVIEW', PREVIEW],
+    ['UVVIS', UVVIS],
+    ['HAISS', HAISS],
     ['STOCK_SIZING', STOCK_SIZING],
     ['ERLENMEYERS', ERLENMEYERS],
     ['BENCH', BENCH],
