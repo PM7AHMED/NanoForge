@@ -37,14 +37,18 @@ export function findLambdaMax(
     if (best < 0 || (y[i] as number) > (y[best] as number)) best = i;
   }
   if (best < 0) return null;
+  return refinePeak(wl, y, best);
+}
 
-  const y0 = y[best - 1] as number;
-  const y1 = y[best] as number;
-  const y2 = y[best + 1] as number;
-  const step = (wl[best + 1] as number) - (wl[best] as number);
+/** The peak at interior index i, its wavelength refined by a parabola through i − 1, i, i + 1. */
+export function refinePeak(wl: ArrayLike<number>, y: ArrayLike<number>, i: number): Peak {
+  const y0 = y[i - 1] as number;
+  const y1 = y[i] as number;
+  const y2 = y[i + 1] as number;
+  const step = (wl[i + 1] as number) - (wl[i] as number);
   const den = y0 - 2 * y1 + y2;
   const shift = den !== 0 ? (0.5 * (y0 - y2)) / den : 0;
-  return { wl: (wl[best] as number) + shift * step, value: y1, index: best };
+  return { wl: (wl[i] as number) + shift * step, value: y1, index: i };
 }
 
 /**

@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { AG_MODEL } from '../../../data/synthesis';
 import { UVVIS } from '../../../data/uvvis';
+import { broadenInEnergy } from '../../mie/broadening';
 import { WAVELENGTHS_NM } from '../../mie/grid';
-import { defaultSimParams, getSpectrumAt, simulate, vialView } from '../../synthesis';
+import { spectrum } from '../../mie/spectrum';
+import { defaultSimParams, getSpectrumAt, simulate, stateAt, vialView } from '../../synthesis';
 import { addInstrumentNoise, hashSeed, mulberry32, savitzkyGolay } from '../instrument';
-import { buildPeakTable, diameterFromPeak, haissFromPeak, haissFromRatio } from '../sizeEstimate';
+import { buildPeakTable, diameterFromPeak, dipolePeak, haissFromPeak, haissFromRatio, type TableOptics } from '../sizeEstimate';
 import { analyzeSpectrum, locatePeak, maxAbsorbance, paperFwhm, valueAt } from '../uvvis';
 
 const wl = Float64Array.from(WAVELENGTHS_NM);
@@ -206,33 +208,108 @@ describe('size from the spectrum', () => {
     expect(haissFromRatio(1, 0).d).toBeNull();
   });
 
-  it('Mie table inversion recovers a gold diameter', () => {
-    const table = buildPeakTable('Au', { dampingA: 1, nLocal: 1.333 }, [10, 20, 30, 40, 50, 60, 70, 80], 450);
-    expect(table.lambdaMax.every((l, i) => i === 0 || l >= table.lambdaMax[i - 1]!)).toBe(true);
-    const l50 = table.lambdaMax[4]!;
-    const e = diameterFromPeak(table, l50);
-    expect(e.d!).toBeCloseTo(50, 6);
-    expect(diameterFromPeak(table, 900).d).toBeNull();
-    expect(diameterFromPeak(table, 900).outside).toBe(true);
-  });
-
-  it('a non-monotonic table: the rising branch is used, and every compatible diameter is reported', () => {
-    // λmax falls from 2 to 10 nm (damping), then rises.
+  it('a hand-made non-monotonic table: the two branches are handled apart', () => {
+    // λmax falls from 2 to 10 nm (surface damping), then rises.
     const table = { diameters: [2, 6, 10, 14, 18, 30], lambdaMax: [416, 404, 400.4, 400.8, 402, 410] };
-    const e = diameterFromPeak(table, 401.4, 1);
-    expect(e.d!).toBeCloseTo(14 + (0.6 / 1.2) * 4, 9);
-    expect(e.compatible).toEqual([10, 18]);
-    // Just below the minimum: d at the minimum.
-    expect(diameterFromPeak(table, 400, 1).d).toBe(10);
+    const e = diameterFromPeak(table, 405, 1);
+    expect(e.nearMinimum).toBe(false);
+    expect(e.d!).toBeCloseTo(18 + (3 / 8) * 12, 9);
+    expect(e.compatible![0]).toBeCloseTo(21, 9);
+    expect(e.compatible![1]).toBeCloseTo(24, 9);
+    // The falling branch also reaches 404–406 nm, between 5.33 and 6 nm.
+    expect(e.alternative![0]).toBeCloseTo(2 + (10 / 12) * 4, 9);
+    expect(e.alternative![1]).toBeCloseTo(6, 9);
+    // Within the tolerance of the minimum: d* (parabola vertex), compatible across both branches.
+    const m = diameterFromPeak(table, 400.9, 1);
+    expect(m.nearMinimum).toBe(true);
+    expect(m.d!).toBeCloseTo(11.6, 9);
+    expect(m.compatible![0]).toBeCloseTo(6 + (2.1 / 3.6) * 4, 9);
+    expect(m.compatible![1]).toBeCloseTo(14 + (1.1 / 1.2) * 4, 9);
     expect(diameterFromPeak(table, 398, 1).d).toBeNull();
+    expect(diameterFromPeak(table, 500, 1).d).toBeNull();
+    expect(diameterFromPeak(table, 500, 1).outside).toBe(true);
   });
 
-  it('silver at 30 min: the Mie table gives a diameter near the model value of 10 nm', () => {
-    const table = buildPeakTable('Ag', { dampingA: AG_MODEL.dampingA.value, nLocal: AG_MODEL.nLocal.value }, [4, 6, 8, 10, 12, 15, 20], 350);
-    const e = diameterFromPeak(table, 400.0, UVVIS.sizeTable.tolerance.value);
-    expect(e.d).not.toBeNull();
-    expect(e.d!).toBeGreaterThan(5);
-    expect(e.d!).toBeLessThan(15);
-    expect(e.compatible![0]).toBeLessThan(e.compatible![1]);
+  it('the dipole is the longest-wavelength maximum, not the highest one', () => {
+    const y = wl.map((x, i) => 1.0 * lorentzian(400, 40)[i]! + 0.4 * lorentzian(520, 80)[i]! + 0 * x);
+    expect(Math.abs(dipolePeak(wl, y, 350) - 520)).toBeLessThan(1.5);
+    expect(dipolePeak(wl, wl.map((x) => 1 / x), 350)).toBeNaN();
   });
+});
+
+/**
+ * Mie inversion with the sample's own optics. Each table covers the page's
+ * range (UVVIS.sizeTable), where silver above ≈ 60 nm also has a quadrupole peak.
+ */
+describe('size from the peak position, Mie table with the sample optics', () => {
+  const range = (metal: 'Ag' | 'Au') => {
+    const r = UVVIS.sizeTable[metal];
+    return Array.from({ length: r.max - r.min + 1 }, (_, i) => r.min + i);
+  };
+  const ag = simulate(defaultSimParams('ag-nabh4'));
+  const au = simulate(defaultSimParams('au-turkevich'));
+  const agOptics = { ...ag.optics, broadeningEv: stateAt(ag, 30 * 60).broadeningEv };
+  const auOptics = { ...au.optics, broadeningEv: 0 };
+  const agTable = buildPeakTable('Ag', agOptics, range('Ag'), UVVIS.peakSearchMin.value);
+  const auTable = buildPeakTable('Au', auOptics, range('Au'), UVVIS.peakSearchMin.value);
+  const tol = UVVIS.sizeTable.tolerance.value;
+
+  /** λmax read with the paper method from a monodisperse spectrum with the same optics. */
+  const readMono = (metal: 'Ag' | 'Au', optics: TableOptics, d: number) => {
+    const s = spectrum({ metal, dMedian: d, sigmaG: 1, metalMolPerL: 1e-4, pathCm: 1, dilutionFactor: 1, dampingA: optics.dampingA, nLocal: optics.nLocal });
+    const y = optics.broadeningEv > 0 ? broadenInEnergy(WAVELENGTHS_NM, s.absorbance, optics.broadeningEv) : s.absorbance;
+    const a = analyzeSpectrum(wl, y, AGAU);
+    if (a.kind !== 'peak') throw new Error('no peak');
+    return a.lambdaMax;
+  };
+
+  it('the silver dipole rises steadily after its minimum (no jump to the quadrupole)', () => {
+    const l = agTable.lambdaMax;
+    const iMin = l.indexOf(Math.min(...l));
+    for (let i = iMin + 1; i < l.length; i++) expect(l[i]!).toBeGreaterThan(l[i - 1]!);
+    expect(l.at(-1)!).toBeGreaterThan(480);
+  });
+
+  it('the default silver aliquot at 30 min inverts to ≈ 10 nm (± 2)', () => {
+    const a = analyzeSpectrum(wl, getSpectrumAt(ag, 30 * 60, vialView(ag)).absorbance, AGAU);
+    if (a.kind !== 'peak') throw new Error('no peak');
+    const e = diameterFromPeak(agTable, a.lambdaMax, tol);
+    expect(Math.abs(e.d! - 10)).toBeLessThanOrEqual(2);
+    // Near the bluest peak of the table: the reading cannot pin the size down.
+    expect(e.nearMinimum).toBe(true);
+    expect(e.compatible![0]).toBeLessThan(10);
+    expect(e.compatible![1]).toBeGreaterThan(10);
+  });
+
+  it('407.7 nm in silver no longer matches "26 to 99 nm"', () => {
+    const e = diameterFromPeak(agTable, 407.7, tol);
+    expect(e.d!).toBeGreaterThan(24);
+    expect(e.d!).toBeLessThan(30);
+    expect(e.compatible![1]).toBeLessThan(32);
+  });
+
+  for (const [metal, optics, sizes] of [
+    ['Ag', agOptics, [20, 40, 60]],
+    ['Au', auOptics, [40, 80]],
+  ] as const) {
+    for (const d of sizes) {
+      it(`${metal}: a monodisperse ${d} nm spectrum inverts to ${d} nm ± 10 %, compatible range within ± 15 %`, () => {
+        const e = diameterFromPeak(metal === 'Ag' ? agTable : auTable, readMono(metal, optics, d), tol);
+        expect(e.nearMinimum).toBe(false);
+        expect(Math.abs(e.d! - d) / d).toBeLessThanOrEqual(0.1);
+        expect(e.compatible![0]).toBeGreaterThanOrEqual(0.85 * d);
+        expect(e.compatible![1]).toBeLessThanOrEqual(1.15 * d);
+      });
+    }
+  }
+
+  it('Au: a monodisperse 15 nm spectrum sits on the flat bottom of λmax(d), so only a range is reported', () => {
+    // λmax(d) of gold changes by < 0.2 nm between 8 and 20 nm: the position cannot give 15 ± 10 %.
+    const e = diameterFromPeak(auTable, readMono('Au', auOptics, 15), tol);
+    expect(e.nearMinimum).toBe(true);
+    expect(e.compatible![0]).toBeLessThan(15);
+    expect(e.compatible![1]).toBeGreaterThan(15);
+    expect(e.compatible![1] - e.compatible![0]).toBeGreaterThan(10);
+  });
+
 });

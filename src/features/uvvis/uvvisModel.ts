@@ -11,9 +11,29 @@ import {
   type SpectrumAnalysis,
 } from '../../engine/analysis';
 import { WAVELENGTHS_NM } from '../../engine/mie/grid';
-import { defaultSimParams, type SimEvent, type SimParams } from '../../engine/synthesis';
+import {
+  colorOfState,
+  defaultSimParams,
+  spectrumOfState,
+  stateAt,
+  type SimEvent,
+  type SimParams,
+  type SimulationResult,
+  type SynthesisStatus,
+  type TimelinePoint,
+  type ViewOptions,
+} from '../../engine/synthesis';
 import { formatNumber, toDisplay } from '../../lib/units';
 import type { RunRecord } from '../../store/runStore';
+
+/** An aliquot to measure. */
+export interface AliquotRef {
+  id: string;
+  /** Time it was drawn, s. */
+  t: number;
+  /** State of the colloid stored when it was drawn (saved runs); null = the simulation's state at t (default runs). */
+  state: TimelinePoint | null;
+}
 
 /** A run the instrument can measure: a saved reactor run, or the default run of an experiment. */
 export interface RunSource {
@@ -22,7 +42,7 @@ export interface RunSource {
   experimentId: ExperimentId;
   params: SimParams;
   events: SimEvent[];
-  aliquots: { id: string; t: number }[];
+  aliquots: AliquotRef[];
   /** The saved run's id (for links to /tem); null for a default run. */
   runId: string | null;
 }
@@ -37,12 +57,15 @@ export function aliquotLabel(t: number): string {
   return Math.abs(t % 60) < 0.5 ? `${formatNumber(toDisplay(t, 'min'), 0)} min` : `${clock(t)} min`;
 }
 
-/** Default run: the experiment's default design, an aliquot every aliquotInterval up to the end. */
+/**
+ * Default run: the experiment's default design, with the reactor's automatic
+ * schedule of aliquots (t = 0, then every aliquotInterval up to the end).
+ */
 export function defaultRun(experimentId: ExperimentId): RunSource {
   const exp = EXPERIMENTS[experimentId];
   const aliquots: RunSource['aliquots'] = [];
-  for (let t = exp.aliquotInterval.value; t <= exp.duration.value + 1e-9; t += exp.aliquotInterval.value) {
-    aliquots.push({ id: `default-${experimentId}-${Math.round(t)}`, t });
+  for (let t = 0; t <= exp.duration.value + 1e-9; t += exp.aliquotInterval.value) {
+    aliquots.push({ id: `default-${experimentId}-${Math.round(t)}`, t, state: null });
   }
   return {
     key: `default:${experimentId}`,
@@ -68,11 +91,44 @@ export function runSources(runs: RunRecord[]): RunSource[] {
         experimentId: r.experimentId,
         params: r.params,
         events: r.events,
-        aliquots: r.aliquots.map((a) => ({ id: a.id, t: a.t })),
+        aliquots: r.aliquots.map((a) => ({ id: a.id, t: a.t, state: a.state })),
         runId: r.id,
       };
     });
   return [...saved, ...EXPERIMENT_IDS.map(defaultRun)];
+}
+
+// ---------------------------------------------------------------------------
+// Measurement (runs in the worker)
+
+/** One measured aliquot: absorbance on the full 200–900 nm grid and the cuvette colour. */
+export interface MeasuredSpectrum {
+  id: string;
+  t: number;
+  /** The state the spectrum was computed from. */
+  state: TimelinePoint;
+  absorbance: Float64Array;
+  /** Precursor band alone (PtCl₆²⁻ / AuCl₄⁻), same grid. */
+  precursor: Float64Array;
+  hex: string;
+}
+
+/**
+ * Spectrum of every aliquot at the given dilution and path. Each aliquot is
+ * measured from its own snapshot (the state stored when it was drawn), so
+ * what happened to the flask later cannot change it; an aliquot without a
+ * snapshot (default runs) uses the simulation's state at its time.
+ */
+export function measureAliquots(
+  sim: Pick<SimulationResult, 'metal' | 'metalMolPerL' | 'optics' | 'points'>,
+  aliquots: AliquotRef[],
+  view: ViewOptions,
+): MeasuredSpectrum[] {
+  return aliquots.map((a) => {
+    const state = a.state ?? stateAt(sim, a.t);
+    const s = spectrumOfState(sim, state, view);
+    return { id: a.id, t: a.t, state, absorbance: s.absorbance, precursor: s.parts.precursor, hex: colorOfState(sim, state, view).hex };
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -107,6 +163,10 @@ export interface MeasuredAliquot {
   label: string;
   /** Cuvette colour at this dilution. */
   hex: string;
+  /** Status of the colloid when the aliquot was drawn. */
+  status: SynthesisStatus;
+  /** Inhomogeneous broadening of the band at that moment, eV (the size table uses the same). */
+  broadeningEv: number;
   /** Absorbance shown (noisy when noise is on), on `wl`. */
   shown: Float64Array;
   analysis: SpectrumAnalysis;
@@ -139,7 +199,7 @@ export function crop(full: ArrayLike<number>, range: Range): Float64Array {
  * analysis (on a smoothed copy when noisy).
  */
 export function processAliquot(
-  a: { id: string; t: number; hex: string; absorbance: ArrayLike<number> },
+  a: Pick<MeasuredSpectrum, 'id' | 't' | 'hex' | 'absorbance' | 'state'>,
   range: Range,
   noise: boolean,
 ): MeasuredAliquot {
@@ -161,6 +221,8 @@ export function processAliquot(
     t: a.t,
     label: aliquotLabel(a.t),
     hex: a.hex,
+    status: a.state.status,
+    broadeningEv: a.state.broadeningEv,
     shown,
     analysis,
     aMax: maxAbsorbance(wl, shown, range.min, range.max),

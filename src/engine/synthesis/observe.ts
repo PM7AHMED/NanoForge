@@ -30,7 +30,7 @@ export function vialView(sim: Pick<SimulationResult, 'experimentId'>): ViewOptio
  * Timeline state at any time t (s), linearly interpolated between samples.
  * The status is that of the sample at or before t.
  */
-export function stateAt(sim: SimulationResult, t: number): TimelinePoint {
+export function stateAt(sim: Pick<SimulationResult, 'points'>, t: number): TimelinePoint {
   const pts = sim.points;
   if (pts.length === 0) throw new Error('empty timeline');
   const first = pts[0] as TimelinePoint;
@@ -93,7 +93,7 @@ interface ParticleOptics {
  * at the given state (Mie, then the Ag inhomogeneous broadening), with the
  * scattering share of the unbroadened Mie result.
  */
-function particleOptics(sim: SimulationResult, s: TimelinePoint): ParticleOptics | null {
+function particleOptics(sim: Pick<SimulationResult, 'metal' | 'optics'>, s: TimelinePoint): ParticleOptics | null {
   if (!(s.dMedian > 0)) return null;
   const mie = spectrum({
     metal: sim.metal,
@@ -116,10 +116,22 @@ function particleOptics(sim: SimulationResult, s: TimelinePoint): ParticleOptics
  * Settled metal no longer contributes.
  */
 export function getSpectrumAt(sim: SimulationResult, t: number, view: ViewOptions): SpectrumAt {
+  return spectrumOfState(sim, stateAt(sim, t), view);
+}
+
+/**
+ * UV-Vis spectrum of a given state of the colloid (e.g. the snapshot stored
+ * with an aliquot when it was drawn). `sim` only supplies the metal, its
+ * total concentration and the optics, which do not depend on the events.
+ */
+export function spectrumOfState(
+  sim: Pick<SimulationResult, 'metal' | 'metalMolPerL' | 'optics'>,
+  s: TimelinePoint,
+  view: ViewOptions,
+): SpectrumAt {
   const { dilutionFactor, pathCm } = view;
   if (!(dilutionFactor >= 1)) throw new RangeError('dilution factor must be ≥ 1');
   if (!(pathCm > 0)) throw new RangeError('path length must be > 0');
-  const s = stateAt(sim, t);
   const len = WAVELENGTHS_NM.length;
   const cMetal = sim.metalMolPerL / dilutionFactor; // in the cuvette, mol/L
   const aggBand = AGGREGATE_BANDS[sim.metal];
@@ -173,7 +185,16 @@ export function getSpectrumAt(sim: SimulationResult, t: number, view: ViewOption
 
 /** Colour of the colloid at time t seen through `view` (D65 light, sRGB). */
 export function getColorAt(sim: SimulationResult, t: number, view: ViewOptions): SrgbColor {
-  const perCm = getSpectrumAt(sim, t, { dilutionFactor: view.dilutionFactor, pathCm: 1 }).absorbance;
+  return colorOfState(sim, stateAt(sim, t), view);
+}
+
+/** Colour of a given state of the colloid seen through `view` (D65 light, sRGB). */
+export function colorOfState(
+  sim: Pick<SimulationResult, 'metal' | 'metalMolPerL' | 'optics'>,
+  s: TimelinePoint,
+  view: ViewOptions,
+): SrgbColor {
+  const perCm = spectrumOfState(sim, s, { dilutionFactor: view.dilutionFactor, pathCm: 1 }).absorbance;
   return spectrumToSRGB(perCm, view.pathCm);
 }
 

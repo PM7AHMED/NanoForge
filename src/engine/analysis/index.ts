@@ -25,8 +25,10 @@ export { addInstrumentNoise, hashSeed, mulberry32, savitzkyGolay, type NoiseOpti
 export {
   buildPeakTable,
   diameterFromPeak,
+  dipolePeak,
   haissFromPeak,
   haissFromRatio,
   type PeakTable,
   type SizeEstimate,
+  type TableOptics,
 } from './sizeEstimate';

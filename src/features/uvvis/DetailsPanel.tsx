@@ -50,13 +50,7 @@ function EstimateRow({
           <ApproxBadge compact />
         </span>
       </div>
-      {estimate?.compatible ? (
-        <p className="text-sm text-ink">
-          <BidiText>
-            {`كل الأقطار من ${formatNumber(estimate.compatible[0], 0)} إلى ${formatNumber(estimate.compatible[1], 0)} nm تعطي قمة على بُعد 1 nm من القراءة.`}
-          </BidiText>
-        </p>
-      ) : null}
+      {estimate ? <CompatibleText estimate={estimate} /> : null}
       {formula ? <Formula tex={formula} className="text-sm text-ink-muted" /> : null}
       <p className="text-xs text-ink-muted">
         <BidiText>{validity}</BidiText>
@@ -73,9 +67,45 @@ function EstimateRow({
   );
 }
 
+/** nm bounds: one decimal for a narrow interval, whole numbers otherwise. */
+function span([lo, hi]: [number, number]): string {
+  const dec = hi - lo < 10 ? 1 : 0;
+  return `${formatNumber(lo, dec)} إلى ${formatNumber(hi, dec)} nm`;
+}
+
+/** What the Mie table says beyond the single value: the compatible diameters on each branch. */
+function CompatibleText({ estimate }: { estimate: SizeEstimate }) {
+  const tol = `${formatNumber(UVVIS.sizeTable.tolerance.value, 0)} nm`;
+  if (!estimate.compatible) return null;
+  const text = estimate.nearMinimum
+    ? `القراءة عند أقصر طول موجي تبلغه قمة هذه الجسيمات، وهناك لا تكاد القمة تتحرّك مع الحجم: كل الأقطار من ${span(estimate.compatible)} تعطي قمة على بُعد ${tol} من القراءة، فموضع القمة لا يحدّد الحجم بدقة هنا.`
+    : `الأقطار المتوافقة مع القراءة (قمتها على بُعد ${tol}): من ${span(estimate.compatible)}.` +
+      (estimate.alternative
+        ? ` وتعطي جسيمات صغيرة جداً، من ${span(estimate.alternative)}، القمة نفسها أيضاً لأن التخميد السطحي يزيح قمتها نحو الأحمر.`
+        : '');
+  return (
+    <p className="max-w-[65ch] text-sm text-ink">
+      <BidiText>{text}</BidiText>
+    </p>
+  );
+}
+
+const MIE_NOTE =
+  'يتبع الجدول قمة ثنائي القطب (dipole)، لا قمة رباعي القطب التي تظهر عند أطوال أقصر للجسيمات الكبيرة. توزيع الأحجام لا يدخل فيه، فيزيح القراءة قليلاً.';
+
+const AGGREGATED_NOTE =
+  'لا يُقدَّر الحجم من هذا الطيف: العيّنة متكتّلة، وجدول Mie ومعادلات Haiss تفترض كرات منفردة معلّقة في الماء. التكتّلات تكسر هذا الافتراض وتضيف نطاقاً عريضاً لا علاقة له بحجم الجسيم الواحد. خذ عيّنة قبل إضافة الملح، أو افحص التكتّلات بالمجهر الإلكتروني.';
+
 function SizeTab({ metal, focused, table, range }: { metal: MetalId; focused: MeasuredAliquot | null; table: PeakTable | null; range: Range }) {
   const a = focused?.analysis;
   if (!focused || !a) return <p className="text-sm text-ink-muted">اختر عيّنة.</p>;
+  if (focused.status === 'aggregating' || focused.status === 'precipitated') {
+    return (
+      <p className="max-w-[65ch] text-sm leading-relaxed text-ink">
+        <BidiText>{AGGREGATED_NOTE}</BidiText>
+      </p>
+    );
+  }
   if (a.kind !== 'peak') return <p className="text-sm text-ink-muted">لا توجد قمة بلازمونية، فلا يُقدَّر الحجم من الطيف.</p>;
   const mie = table ? diameterFromPeak(table, a.lambdaMax, UVVIS.sizeTable.tolerance.value) : null;
   const a450 = absorbanceAt(focused.shown, range, HAISS.ratio.referenceWl.value);
@@ -87,14 +117,10 @@ function SizeTab({ metal, focused, table, range }: { metal: MetalId; focused: Me
         estimate={mie}
         validity={
           table
-            ? `جسيمات كروية أحادية الحجم بالبصريات نفسها التي يستعملها النموذج، من ${formatNumber(table.diameters[0] ?? 0, 0)} إلى ${formatNumber(table.diameters.at(-1) ?? 0, 0)} nm.`
-            : 'جسيمات كروية أحادية الحجم.'
+            ? `كرات أحادية الحجم من ${formatNumber(table.diameters[0] ?? 0, 0)} إلى ${formatNumber(table.diameters.at(-1) ?? 0, 0)} nm، بالبصريات نفسها التي تستعملها العيّنة (${metal === 'Ag' ? 'n المحلي وثابت التخميد A والتوسيع' : 'الماء وثابت التخميد A'}).`
+            : 'كرات أحادية الحجم.'
         }
-        note={
-          metal === 'Ag'
-            ? 'تقدير تقريبي: قمة الفضة تتحرّك قليلاً جداً مع الحجم تحت 20 nm، والتوسيع الناتج عن تفاوت الأشكال لا يدخل في الجدول.'
-            : 'تقدير تقريبي: القمة تتحرّك ببطء مع الحجم تحت 30 nm، وتوزيع الأحجام يزيحها قليلاً.'
-        }
+        note={<BidiText>{MIE_NOTE}</BidiText>}
       />
       {metal === 'Au' ? (
         <>

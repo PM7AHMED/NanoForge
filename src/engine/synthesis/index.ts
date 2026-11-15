@@ -4,10 +4,12 @@ export {
 } from './simulate';
 export {
   flaskView,
+  colorOfState,
   getColorAt,
   getScatteringAt,
   getSpectrumAt,
   scatteringFromSpectrum,
+  spectrumOfState,
   stateAt,
   vialView,
   type Scattering,

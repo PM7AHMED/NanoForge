@@ -10,7 +10,8 @@ import { DetailsPanel } from './DetailsPanel';
 import { ExportMenu } from './ExportMenu';
 import { MeasureSidebar } from './MeasureSidebar';
 import { SpectrumPanel } from './SpectrumPanel';
-import { usePeakTable, useMeasurement } from './useMeasurement';
+import { STATUS_AR, STATUS_TONE, statusNoteAr } from './texts';
+import { PT_REFERENCE_ID, usePeakTable, useMeasurement } from './useMeasurement';
 import {
   absorbanceAt,
   aliquotLabel,
@@ -82,33 +83,38 @@ export function UvVisPage() {
 
   const df = dilutionFactor(dilution);
   const { measurement, pending, error, sameRun } = useMeasurement(source, df);
-  const table = usePeakTable(metal, sameRun ? (measurement?.optics ?? null) : null);
 
   // Spectra on the instrument's range, with noise if asked, read with the paper's method.
   const colors = useMemo(() => {
     const [h, c] = RAMP_HUES[metal];
     return timeRamp(source.aliquots.length, h, c);
   }, [metal, source.aliquots.length]);
+  // Spectra are matched to aliquots by id (and time), never by position.
   const { all, ptProgress } = useMemo(() => {
     if (!measurement || !sameRun) return { all: [] as MeasuredAliquot[], ptProgress: [] as { t: number; a: number }[] };
-    const spectra = metal === 'Pt' ? measurement.spectra.slice(1) : measurement.spectra;
-    const processed = source.aliquots.flatMap((a, i) => {
-      const s = spectra[i];
-      return s ? [processAliquot({ id: a.id, t: a.t, hex: s.hex, absorbance: s.absorbance }, range, noise)] : [];
+    const byId = new Map(measurement.spectra.map((s) => [s.id, s]));
+    const processed = source.aliquots.flatMap((a) => {
+      const s = byId.get(a.id);
+      return s && s.t === a.t ? [processAliquot(s, range, noise)] : [];
     });
     const pt =
       metal === 'Pt'
-        ? measurement.spectra.map((s, i) => {
-            const id = i === 0 ? 'reference-0' : (source.aliquots[i - 1]?.id ?? `t${i}`);
-            const shown = i === 0 ? processAliquot({ id, t: 0, hex: s.hex, absorbance: s.absorbance }, range, noise).shown : processed[i - 1]?.shown;
-            return { t: s.t, a: shown ? absorbanceAt(shown, range, PT_BAND_NM) : Number.NaN };
-          })
+        ? measurement.spectra
+            .map((s) => {
+              const shown = s.id === PT_REFERENCE_ID ? processAliquot(s, range, noise).shown : processed.find((p) => p.id === s.id)?.shown;
+              return { t: s.t, a: shown ? absorbanceAt(shown, range, PT_BAND_NM) : Number.NaN };
+            })
+            .sort((x, y) => x.t - y.t)
         : [];
     return { all: processed, ptProgress: pt };
   }, [measurement, sameRun, metal, noise, source.aliquots, range]);
 
   const shown = all.filter((a) => selected.includes(a.id));
   const focused = shown.find((a) => a.id === focusedId) ?? shown.at(-1) ?? null;
+  const table = usePeakTable(metal, sameRun ? (measurement?.optics ?? null) : null, focused?.broadeningEv ?? null);
+  /** Time of the first NaCl addition at or before t, s. */
+  const saltBefore = (t: number) => source.events.find((e) => e.type === 'addNaCl' && e.t <= t)?.t ?? null;
+  const focusedNote = focused ? statusNoteAr(metal, focused.status, saltBefore(focused.t)) : null;
   const wl = useMemo(() => rangeGrid(range), [range]);
   const series: ChartSeries[] = shown.map((a) => ({
     id: a.id,
@@ -116,6 +122,7 @@ export function UvVisPage() {
     color: colors[source.aliquots.findIndex((x) => x.id === a.id)] ?? '#ffffff',
     x: wl,
     y: a.shown,
+    tag: a.status === 'normal' ? undefined : { text: STATUS_AR[a.status], tone: STATUS_TONE[a.status] },
   }));
   const aMax = shown.reduce((m, a) => Math.max(m, a.aMax), Number.NEGATIVE_INFINITY);
 
@@ -176,6 +183,7 @@ export function UvVisPage() {
             range={range}
             series={series}
             focused={focused}
+            statusNote={focusedNote}
             onFocus={setFocusedId}
             aMax={aMax}
             pending={pending}

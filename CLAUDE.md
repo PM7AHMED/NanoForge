@@ -59,6 +59,7 @@ src/engine/synthesis/ simulate(), getSpectrumAt(), getColorAt() (semi-empirical 
 src/engine/analysis/ stoichiometry.ts: stock masses, moles, ratios, electron balance, yield
                     uvvis.ts: λmax and FWHM by the paper's four-step baseline method (analyzeSpectrum)
                     instrument.ts: seeded noise and drift, Savitzky–Golay; sizeEstimate.ts: Haiss, Mie λmax→d
+                    (dipole table with the sample's own optics incl. broadening; two branches around d*)
 src/engine/color/   spectrumToSRGB() (CIE XYZ → sRGB), CIELAB, HSL
 docs/model.md       model equations, parameters, calibration, limitations (Arabic; shown on /references)
 src/workers/        Web Workers (comlink); mieClient.ts gives the shared Mie worker
@@ -90,6 +91,8 @@ Hidden, development builds only: `/dev/mie` (temporary Mie check page).
 - FWHM everywhere (designer preview, /uvvis) is read with the paper's baseline method
   (`analyzeSpectrum`); the Ag broadening is calibrated against that reading (docs/model.md §5.3, §9).
 - Call the engine (Mie and synthesis) from the UI through `mieWorker()`, never on the main thread.
+- /uvvis measures every aliquot from its stored snapshot (`spectrumOfState`), never by re-running the
+  run; spectra are matched to aliquots by id.
 
 ## Reactor run notes
 

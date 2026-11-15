@@ -6,7 +6,7 @@ import { UVVIS } from '../../data/uvvis';
 import { cx } from '../../lib/cx';
 import { formatNumber } from '../../lib/units';
 import { MethodOverlay } from './MethodOverlay';
-import { METHOD_STEPS_AR } from './texts';
+import { METHOD_STEPS_AR, STATUS_AR, STATUS_TONE } from './texts';
 import type { MeasuredAliquot, Range } from './uvvisModel';
 
 export const HWHM_NOTE =
@@ -61,6 +61,8 @@ interface SpectrumPanelProps {
   range: Range;
   series: ChartSeries[];
   focused: MeasuredAliquot | null;
+  /** Why the focused aliquot is not a normal colloid (one line); null when it is. */
+  statusNote: string | null;
   onFocus: (id: string) => void;
   /** Highest absorbance among the curves shown. */
   aMax: number;
@@ -71,8 +73,10 @@ interface SpectrumPanelProps {
 }
 
 /** Top of the main area: the spectra and the reading of the focused aliquot, always in view. */
-export function SpectrumPanel({ range, series, focused, onFocus, aMax, pending, error, svgRef, className }: SpectrumPanelProps) {
+export function SpectrumPanel({ range, series, focused, statusNote, onFocus, aMax, pending, error, svgRef, className }: SpectrumPanelProps) {
   const a = focused?.analysis ?? null;
+  const status = focused?.status ?? null;
+  const tone = status && status !== 'normal' ? STATUS_TONE[status] : null;
   const peak = a?.kind === 'peak' ? a : null;
   const [step, setStep] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -97,7 +101,7 @@ export function SpectrumPanel({ range, series, focused, onFocus, aMax, pending, 
   return (
     <section
       aria-labelledby="uv-spectrum-h"
-      className={cx('flex min-h-0 flex-col gap-3 rounded-panel border border-line bg-glass p-4 shadow-panel', className)}
+      className={cx('flex min-h-0 flex-col gap-3 max-md:nf-scroll rounded-panel border border-line bg-glass p-4 shadow-panel', className)}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="uv-spectrum-h" className="text-base font-semibold">
@@ -120,7 +124,16 @@ export function SpectrumPanel({ range, series, focused, onFocus, aMax, pending, 
       {error ? <p className="text-sm text-danger">تعذّر القياس. غيّر أحد الإعدادات للمحاولة مرة أخرى.</p> : null}
 
       <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
-        <dl className="grid min-w-0 flex-1 grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
+        <dl className="grid min-w-0 flex-1 grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-5">
+          <Tile label="الحالة">
+            {status ? (
+              <span className={cx('text-base', tone === 'danger' ? 'text-danger' : tone === 'warn' ? 'text-warn' : 'text-ink')}>
+                {STATUS_AR[status]}
+              </span>
+            ) : (
+              <NumUnit value="—" />
+            )}
+          </Tile>
           <Tile label="λmax">
             {peak ? <NumUnit value={formatNumber(peak.lambdaMax, 1)} unit="nm" /> : <span className="text-base text-ink-muted">لا قمة</span>}
           </Tile>
@@ -158,6 +171,11 @@ export function SpectrumPanel({ range, series, focused, onFocus, aMax, pending, 
         ) : null}
       </div>
 
+      {statusNote ? (
+        <p className={cx('max-w-[65ch] text-sm', tone === 'danger' ? 'text-danger' : 'text-warn')}>
+          <BidiText>{statusNote}</BidiText>
+        </p>
+      ) : null}
       {a?.kind === 'no-peak' ? <p className="text-sm text-ink-muted">{NO_PEAK}.</p> : null}
       {aMax > UVVIS.beerLambertMax.value ? <BeerBanner /> : null}
 

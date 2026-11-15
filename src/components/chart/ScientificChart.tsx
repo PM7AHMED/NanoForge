@@ -24,6 +24,8 @@ export interface ChartSeries {
   markers?: boolean;
   /** Draw the connecting line (default true). */
   line?: boolean;
+  /** Short Arabic tag after the legend text (e.g. a status), in a status colour. */
+  tag?: { text: string; tone: 'warn' | 'danger' };
 }
 
 export interface ChartScales {
@@ -273,7 +275,10 @@ export function ScientificChart({
 
   const hovered = hover?.seriesId ? series.find((s) => s.id === hover.seriesId) ?? null : null;
   const fs = compact ? 12 : 12;
-  const colW = Math.min(150, Math.max(90, ...series.map((s) => 40 + s.label.length * 7)));
+  // Legend column: line + label (mono, ≈7 px per character) + optional tag (≈6.5 px per Arabic letter).
+  const labelW = (s: ChartSeries) => 26 + s.label.length * 7.2;
+  const tagW = (s: ChartSeries) => (s.tag ? 10 + s.tag.text.length * 6.5 : 0);
+  const colW = Math.min(230, Math.max(90, ...series.map((s) => labelW(s) + tagW(s) + 14)));
   const head = legendTitle ? 22 : 8;
   // Two columns when one would cover more than half the plot's height.
   const legendCols = legendOn && series.length * 18 + head + 6 > plot.height * 0.5 && series.length > 2 ? 2 : 1;
@@ -406,6 +411,20 @@ export function ScientificChart({
                     <text x={26} y={9} dominantBaseline="middle" fontSize={12} className={cx('nf-num', active ? 'fill-ink' : 'fill-ink-muted')}>
                       {s.label}
                     </text>
+                    {s.tag ? (
+                      // Under direction="rtl", textAnchor="end" is the left edge of the text.
+                      <text
+                        x={labelW(s) + 8}
+                        y={9}
+                        dominantBaseline="middle"
+                        direction="rtl"
+                        textAnchor="end"
+                        fontSize={12}
+                        className={s.tag.tone === 'danger' ? 'fill-danger' : 'fill-warn'}
+                      >
+                        {s.tag.text}
+                      </text>
+                    ) : null}
                   </g>
                 );
               })}

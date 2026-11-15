@@ -1,10 +1,11 @@
 /// <reference lib="webworker" />
 import { expose } from 'comlink';
 import { UVVIS } from '../data/uvvis';
-import { buildPeakTable, type PeakTable } from '../engine/analysis';
+import { buildPeakTable, type PeakTable, type TableOptics } from '../engine/analysis';
 import type { SrgbColor } from '../engine/color';
 import { spectrum, type Spectrum, type SpectrumInput } from '../engine/mie';
 import { liquidOpacity } from '../features/reactor/reactorSetup';
+import { measureAliquots, type AliquotRef, type MeasuredSpectrum } from '../features/uvvis/uvvisModel';
 import {
   getColorAt,
   getSpectrumAt,
@@ -31,15 +32,8 @@ import {
 let measuredKey = '';
 let measuredSim: SimulationResult | null = null;
 const peakTables = new Map<string, PeakTable>();
-
-/** One measured aliquot: absorbance on the full 200–900 nm grid and the cuvette colour. */
-export interface MeasuredSpectrum {
-  t: number;
-  absorbance: Float64Array;
-  /** Precursor band alone (PtCl₆²⁻ / AuCl₄⁻), same grid. */
-  precursor: Float64Array;
-  hex: string;
-}
+/** Size tables kept in the worker (one per metal and optics, including the aliquot's broadening). */
+const MAX_PEAK_TABLES = 24;
 
 const api = {
   spectrum(input: SpectrumInput): Spectrum {
@@ -69,13 +63,14 @@ const api = {
     return { sim, frames };
   },
   /**
-   * /uvvis: spectra of the aliquots at times `times` for the given dilution and
-   * path. The simulation is reused while the run (params, events) is unchanged.
+   * /uvvis: spectra of the aliquots, each from its own snapshot, for the given
+   * dilution and path. The simulation (metal, concentration, optics, and the
+   * state of aliquots without a snapshot) is reused while the run is unchanged.
    */
   measureAliquots(
     params: SimParams,
     events: SimEvent[],
-    times: number[],
+    aliquots: AliquotRef[],
     view: ViewOptions,
   ): { optics: SimulationResult['optics']; spectra: MeasuredSpectrum[] } {
     const key = JSON.stringify([params, events]);
@@ -83,18 +78,17 @@ const api = {
       measuredSim = simulate(params, events);
       measuredKey = key;
     }
-    const sim = measuredSim;
-    const spectra = times.map((t) => {
-      const s = getSpectrumAt(sim, t, view);
-      return { t, absorbance: s.absorbance, precursor: s.parts.precursor, hex: getColorAt(sim, t, view).hex };
-    });
-    return { optics: sim.optics, spectra };
+    return { optics: measuredSim.optics, spectra: measureAliquots(measuredSim, aliquots, view) };
   },
-  /** λmax of monodisperse spheres against diameter (Mie), for the size estimate in /uvvis. Cached. */
-  peakTable(metal: 'Ag' | 'Au', optics: { dampingA: number; nLocal: number }): PeakTable {
-    const key = `${metal}|${optics.dampingA}|${optics.nLocal}`;
+  /**
+   * Dipole λmax of monodisperse spheres against diameter (Mie) with the
+   * sample's optics, for the size estimate in /uvvis. Cached.
+   */
+  peakTable(metal: 'Ag' | 'Au', optics: TableOptics): PeakTable {
+    const key = `${metal}|${optics.dampingA}|${optics.nLocal}|${optics.broadeningEv}`;
     let table = peakTables.get(key);
     if (!table) {
+      if (peakTables.size >= MAX_PEAK_TABLES) peakTables.delete(peakTables.keys().next().value as string);
       const r = UVVIS.sizeTable[metal];
       const step = UVVIS.sizeTable.step.value;
       const diameters = Array.from({ length: Math.floor((r.max - r.min) / step) + 1 }, (_, i) => r.min + i * step);
