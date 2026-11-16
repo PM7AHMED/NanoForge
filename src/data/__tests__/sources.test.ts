@@ -21,6 +21,7 @@ import {
   TYNDALL,
   VIEWS,
 } from '../synthesis';
+import { TEM } from '../tem';
 import { HAISS, UVVIS } from '../uvvis';
 
 /**
@@ -73,6 +74,7 @@ describe('every value in the data files has a source', () => {
     ['PREVIEW', PREVIEW],
     ['UVVIS', UVVIS],
     ['HAISS', HAISS],
+    ['TEM', TEM],
     ['STOCK_SIZING', STOCK_SIZING],
     ['ERLENMEYERS', ERLENMEYERS],
     ['BENCH', BENCH],

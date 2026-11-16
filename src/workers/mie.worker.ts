@@ -1,7 +1,15 @@
 /// <reference lib="webworker" />
-import { expose } from 'comlink';
+import { expose, transfer } from 'comlink';
 import { UVVIS } from '../data/uvvis';
-import { buildPeakTable, type PeakTable, type TableOptics } from '../engine/analysis';
+import {
+  buildPeakTable,
+  renderTem,
+  type PeakTable,
+  type RenderOptions,
+  type TableOptics,
+  type TemSpecimen,
+  type TemView,
+} from '../engine/analysis';
 import type { SrgbColor } from '../engine/color';
 import { spectrum, type Spectrum, type SpectrumInput } from '../engine/mie';
 import { liquidOpacity } from '../features/reactor/reactorSetup';
@@ -96,6 +104,11 @@ const api = {
       peakTables.set(key, table);
     }
     return table;
+  },
+  /** /tem: the microscope image of a view as RGBA bytes (transferred, not copied). */
+  renderTem(specimen: TemSpecimen, view: TemView, opts: RenderOptions): Uint8ClampedArray {
+    const pixels = renderTem(specimen, view, opts);
+    return transfer(pixels, [pixels.buffer]);
   },
   /** Headless run summarised for the designer's outcome preview and protocol. */
   previewOutcome(params: SimParams): OutcomePreview {

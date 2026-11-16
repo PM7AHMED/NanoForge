@@ -1,13 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { downloadBlob, exportSvgAsPng, RAMP_HUES, timeRamp, type ChartSeries } from '../../components/chart';
-import { Select } from '../../components/ui';
+import { ExportMenu, Ltr, Select } from '../../components/ui';
 import { EXPERIMENTS } from '../../data/experiments';
 import { cx } from '../../lib/cx';
 import { useLabStore } from '../../store/labStore';
 import { useRunStore } from '../../store/runStore';
 import { DetailsPanel } from './DetailsPanel';
-import { ExportMenu } from './ExportMenu';
 import { MeasureSidebar } from './MeasureSidebar';
 import { SpectrumPanel } from './SpectrumPanel';
 import { STATUS_AR, STATUS_TONE, statusNoteAr } from './texts';
@@ -150,7 +149,13 @@ export function UvVisPage() {
           className="w-full gap-0 sm:w-80"
         />
         <div className="ms-auto flex flex-wrap items-center gap-2">
-          <ExportMenu onCsv={onCsv} onPng={onPng} disabled={shown.length === 0} />
+          <ExportMenu
+            primary
+            items={[
+              { id: 'csv', label: <>الأطياف كملف <Ltr mono>CSV</Ltr></>, run: onCsv, disabled: shown.length === 0 },
+              { id: 'png', label: <>الرسم كصورة <Ltr mono>PNG</Ltr></>, run: onPng, disabled: shown.length === 0 },
+            ]}
+          />
         </div>
       </header>
 

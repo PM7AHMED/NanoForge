@@ -2,6 +2,7 @@ export { ApproxBadge, Badge } from './Badge';
 export { BidiText } from './BidiText';
 export { bidi } from './bidiNode';
 export { Button } from './Button';
+export { ExportMenu, type ExportItem } from './ExportMenu';
 export { Formula } from './Formula';
 export { GlassPanel } from './GlassPanel';
 export { Ltr } from './Ltr';

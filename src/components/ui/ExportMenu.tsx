@@ -1,8 +1,15 @@
-import { useEffect, useId, useRef, useState } from 'react';
-import { Button, Ltr } from '../../components/ui';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { Button } from './Button';
 
-/** Action-bar menu: the spectra as CSV, the chart as PNG. */
-export function ExportMenu({ onCsv, onPng, disabled }: { onCsv: () => void; onPng: () => Promise<void>; disabled: boolean }) {
+export interface ExportItem {
+  id: string;
+  label: ReactNode;
+  run: () => void | Promise<void>;
+  disabled?: boolean;
+}
+
+/** Action-bar menu of downloads (CSV, PNG…). An item whose `run` rejects shows a short error. */
+export function ExportMenu({ items, primary = false }: { items: ExportItem[]; primary?: boolean }) {
   const id = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
@@ -24,13 +31,14 @@ export function ExportMenu({ onCsv, onPng, disabled }: { onCsv: () => void; onPn
     };
   }, [open]);
 
-  const item = 'flex min-h-10 w-full items-center gap-2 rounded-control px-3 text-start text-sm text-ink hover:bg-glass-strong';
+  const item =
+    'flex min-h-10 w-full items-center gap-2 rounded-control px-3 text-start text-sm text-ink hover:bg-glass-strong disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-transparent';
   return (
     <div ref={rootRef} className="relative">
       <Button
         size="sm"
-        variant="primary"
-        disabled={disabled}
+        variant={primary ? 'primary' : 'secondary'}
+        disabled={items.every((i) => i.disabled)}
         aria-expanded={open}
         aria-controls={`${id}-menu`}
         onClick={() => {
@@ -49,30 +57,24 @@ export function ExportMenu({ onCsv, onPng, disabled }: { onCsv: () => void; onPn
           role="menu"
           className="absolute end-0 top-full z-50 mt-2 flex w-64 flex-col gap-1 rounded-panel border border-line bg-bg-raised p-2 shadow-panel"
         >
-          <button
-            type="button"
-            role="menuitem"
-            className={item}
-            onClick={() => {
-              onCsv();
-              setOpen(false);
-            }}
-          >
-            الأطياف كملف <Ltr mono>CSV</Ltr>
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            className={item}
-            onClick={() => {
-              onPng()
-                .then(() => setOpen(false))
-                .catch(() => setFailed(true));
-            }}
-          >
-            الرسم كصورة <Ltr mono>PNG</Ltr>
-          </button>
-          {failed ? <p className="px-3 py-1 text-xs text-danger">تعذّر إنشاء الصورة.</p> : null}
+          {items.map((it) => (
+            <button
+              key={it.id}
+              type="button"
+              role="menuitem"
+              className={item}
+              disabled={it.disabled}
+              onClick={() => {
+                Promise.resolve()
+                  .then(it.run)
+                  .then(() => setOpen(false))
+                  .catch(() => setFailed(true));
+              }}
+            >
+              {it.label}
+            </button>
+          ))}
+          {failed ? <p className="px-3 py-1 text-xs text-danger">تعذّر إنشاء الملف.</p> : null}
         </div>
       ) : null}
     </div>

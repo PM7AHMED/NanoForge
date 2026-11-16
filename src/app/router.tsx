@@ -26,7 +26,7 @@ export const router = createBrowserRouter(
           },
         },
         { path: 'uvvis', element: <UvVisPage />, handle: { tool: true } },
-        { path: 'tem', element: <TemPage /> },
+        { path: 'tem', element: <TemPage />, handle: { tool: true } },
         { path: 'compare', element: <ComparePage /> },
         { path: 'references', element: <ReferencesPage /> },
         // Hidden check page for the Mie engine: development builds only, not in the navigation.
