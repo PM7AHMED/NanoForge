@@ -3,6 +3,7 @@ import { ComparePage } from '../features/compare/ComparePage';
 import { DesignerPage } from '../features/designer/DesignerPage';
 import { HomePage } from '../features/home/HomePage';
 import { ReferencesPage } from '../features/references/ReferencesPage';
+import { ReportPage } from '../features/report/ReportPage';
 import { TemPage } from '../features/tem/TemPage';
 import { UvVisPage } from '../features/uvvis/UvVisPage';
 import { AppShell } from './AppShell';
@@ -27,7 +28,9 @@ export const router = createBrowserRouter(
         },
         { path: 'uvvis', element: <UvVisPage />, handle: { tool: true } },
         { path: 'tem', element: <TemPage />, handle: { tool: true } },
-        { path: 'compare', element: <ComparePage /> },
+        { path: 'compare', element: <ComparePage />, handle: { tool: true } },
+        // The run report: an A4 sheet, scrolls like a document (not a tool page).
+        { path: 'report', element: <ReportPage /> },
         { path: 'references', element: <ReferencesPage /> },
         // Hidden check page for the Mie engine: development builds only, not in the navigation.
         ...(import.meta.env.DEV

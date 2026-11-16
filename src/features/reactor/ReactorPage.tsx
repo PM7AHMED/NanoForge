@@ -93,6 +93,11 @@ export function ReactorPage() {
     return () => ro.disconnect();
   }, [view, support.mode]);
 
+  const openReport = () => {
+    useSimClock.getState().pause();
+    navigate(run.run ? `/report?${new URLSearchParams({ run: run.run.id }).toString()}` : '/report');
+  };
+
   const goTo = (v: CameraView) => setCamera((c) => ({ view: v, nonce: (c?.nonce ?? 0) + 1 }));
 
   const is3d = support.mode === '3d';
@@ -108,16 +113,21 @@ export function ReactorPage() {
             setExperimentId(id);
           }}
         />
-        {is3d ? (
-          <div className="ms-auto flex items-center gap-2">
-            <Button size="sm" variant="ghost" onClick={() => goTo('overview')}>
-              إعادة الكاميرا
-            </Button>
-            <Button size="sm" onClick={() => goTo('flask')}>
-              اقترب من الدورق
-            </Button>
-          </div>
-        ) : null}
+        <div className="ms-auto flex items-center gap-2">
+          {is3d ? (
+            <>
+              <Button size="sm" variant="ghost" onClick={() => goTo('overview')}>
+                إعادة الكاميرا
+              </Button>
+              <Button size="sm" onClick={() => goTo('flask')}>
+                اقترب من الدورق
+              </Button>
+            </>
+          ) : null}
+          <Button size="sm" variant="ghost" onClick={openReport}>
+            تقرير التجربة
+          </Button>
+        </div>
       </header>
 
       <div ref={stageRef} className="relative min-h-0 flex-1 overflow-hidden rounded-panel border border-line bg-[#0b1220]">

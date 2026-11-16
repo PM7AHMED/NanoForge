@@ -128,6 +128,33 @@
 }
 
 /*
+ * White paper on screen (the run report preview): the same tokens as print,
+ * so what is seen is what is printed.
+ */
+.nf-paper,
+.nf-paper [data-metal] {
+  --nf-bg: 255 255 255;
+  --nf-bg-raised: 255 255 255;
+  --nf-glass: transparent;
+  --nf-glass-strong: transparent;
+  --nf-line: rgb(0 0 0 / 0.3);
+  --nf-ink: 17 17 17;
+  --nf-ink-muted: 70 70 70;
+  --nf-ink-faint: 100 100 100;
+  --nf-accent: 17 17 17;
+  --nf-info: 20 70 140;
+  --nf-warn: 140 90 0;
+  --nf-danger: 160 30 20;
+  --nf-ok: 20 110 70;
+  --nf-shadow-panel: none;
+}
+.nf-paper {
+  color-scheme: light;
+  background: #fff;
+  color: rgb(var(--nf-ink));
+}
+
+/*
  * Printed handout (designer): A4, right to left, black on white. The colour
  * tokens are switched so the same components print legibly; every screen-only
  * part of the page carries print:hidden.

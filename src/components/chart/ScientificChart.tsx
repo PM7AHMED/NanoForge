@@ -10,7 +10,7 @@ import {
 } from 'react';
 import { cx } from '../../lib/cx';
 import { formatNumber } from '../../lib/units';
-import { niceTicks, padExtent, stepDecimals, yExtent } from './scale';
+import { logTicks, niceTicks, padExtent, stepDecimals, yExtent } from './scale';
 
 export interface ChartSeries {
   id: string;
@@ -24,6 +24,10 @@ export interface ChartSeries {
   markers?: boolean;
   /** Draw the connecting line (default true). */
   line?: boolean;
+  /** Shape of the markers (default circle). A diamond stands out for published data. */
+  marker?: 'circle' | 'diamond';
+  /** Dashed line (e.g. a model curve under measured points). */
+  dashed?: boolean;
   /** Short Arabic tag after the legend text (e.g. a status), in a status colour. */
   tag?: { text: string; tone: 'warn' | 'danger' };
 }
@@ -40,6 +44,8 @@ interface ScientificChartProps {
   series: ChartSeries[];
   /** Full x range shown when not zoomed. */
   xDomain: [number, number];
+  /** Logarithmic x axis (the domain must be positive). Default linear. */
+  xScale?: 'linear' | 'log';
   /** Fixed y range; by default it fits the visible data (from 0 when the data are positive). */
   yDomain?: [number, number];
   /** Axis titles (Arabic, with the unit). */
@@ -67,6 +73,21 @@ interface ScientificChartProps {
   compact?: boolean;
   svgRef?: Ref<SVGSVGElement>;
   className?: string;
+}
+
+/** One data marker: a dot, or a diamond for published points. */
+function Marker({ shape = 'circle', x, y, color }: { shape?: ChartSeries['marker']; x: number; y: number; color: string }) {
+  if (shape === 'diamond') {
+    return (
+      <path
+        d={`M${x},${y - 6}L${x + 6},${y}L${x},${y + 6}L${x - 6},${y}Z`}
+        style={{ fill: color }}
+        className="stroke-bg"
+        strokeWidth={1.5}
+      />
+    );
+  }
+  return <circle cx={x} cy={y} r={4} style={{ fill: color }} className="stroke-bg" strokeWidth={2} />;
 }
 
 /** Value of a series at x by linear interpolation; NaN outside its x range. */
@@ -106,6 +127,7 @@ interface Hover {
 export function ScientificChart({
   series,
   xDomain,
+  xScale = 'linear',
   yDomain,
   xLabel,
   yLabel,
@@ -162,16 +184,38 @@ export function ScientificChart({
     return ext ? padExtent(ext) : [0, 1];
   }, [zoom, yDomain, series, xd]);
 
-  const sx = useCallback((v: number) => plot.left + ((v - xd[0]) / (xd[1] - xd[0] || 1)) * plot.width, [plot.left, plot.width, xd]);
+  const logX = xScale === 'log' && xd[0] > 0 && xd[1] > xd[0];
+  const sx = useCallback(
+    (v: number) =>
+      logX
+        ? plot.left + (Math.log(v / xd[0]) / Math.log(xd[1] / xd[0])) * plot.width
+        : plot.left + ((v - xd[0]) / (xd[1] - xd[0] || 1)) * plot.width,
+    [plot.left, plot.width, xd, logX],
+  );
   const sy = useCallback((v: number) => plot.bottom - ((v - yd[0]) / (yd[1] - yd[0] || 1)) * plot.height, [plot.bottom, plot.height, yd]);
-  const invX = (px: number) => xd[0] + ((px - plot.left) / (plot.width || 1)) * (xd[1] - xd[0]);
+  const invX = (px: number) => {
+    const f = (px - plot.left) / (plot.width || 1);
+    return logX ? xd[0] * (xd[1] / xd[0]) ** f : xd[0] + f * (xd[1] - xd[0]);
+  };
   const invY = (py: number) => yd[0] + ((plot.bottom - py) / (plot.height || 1)) * (yd[1] - yd[0]);
 
-  const xt = niceTicks(xd[0], xd[1], Math.max(2, Math.round(plot.width / (compact ? 70 : 90))));
+  const linearXt = niceTicks(xd[0], xd[1], Math.max(2, Math.round(plot.width / (compact ? 70 : 90))));
+  const logXt = logX ? logTicks(xd[0], xd[1]) : null;
+  const xt = logXt ? { ticks: logXt.ticks, step: linearXt.step } : linearXt;
   const yt = niceTicks(yd[0], yd[1], Math.max(2, Math.round(plot.height / (compact ? 34 : 48))));
   const xDec = xDecimals ?? stepDecimals(xt.step);
   const yDec = yDecimals ?? stepDecimals(yt.step);
-  const xTickDec = stepDecimals(xt.step);
+  const xTickDec = (i: number) => logXt?.decimals[i] ?? stepDecimals(xt.step);
+  // Log ticks bunch up toward the top of each decade: label only those with room.
+  const xLabelled = (() => {
+    let last = Number.NEGATIVE_INFINITY;
+    return xt.ticks.map((v) => {
+      const px = sx(v);
+      if (logXt && px - last < 34) return false;
+      last = px;
+      return true;
+    });
+  })();
   const yTickDec = stepDecimals(yt.step);
 
   const paths = useMemo(
@@ -327,12 +371,14 @@ export function ScientificChart({
             <line x1={plot.left} x2={plot.left} y1={plot.top} y2={plot.bottom} />
           </g>
           <g className="fill-ink-muted nf-num" fontSize={fs}>
-            {xt.ticks.map((v) => (
+            {xt.ticks.map((v, i) => (
               <g key={`tx${v}`}>
                 <line x1={sx(v)} x2={sx(v)} y1={plot.bottom} y2={plot.bottom + 4} className="stroke-ink-faint" />
-                <text x={sx(v)} y={plot.bottom + 17} textAnchor="middle">
-                  {formatNumber(v, xTickDec)}
-                </text>
+                {xLabelled[i] ? (
+                  <text x={sx(v)} y={plot.bottom + 17} textAnchor="middle">
+                    {formatNumber(v, xTickDec(i))}
+                  </text>
+                ) : null}
               </g>
             ))}
             {yt.ticks.map((v) => (
@@ -369,16 +415,13 @@ export function ScientificChart({
                       d={d}
                       fill="none"
                       style={{ stroke: s.color }}
+                      strokeDasharray={s.dashed ? '6 4' : undefined}
                       strokeWidth={focusedId === s.id ? 2.75 : 2}
                       strokeLinejoin="round"
                       strokeLinecap="round"
                     />
                   ) : null}
-                  {s.markers
-                    ? pts.map(([px, py], i) => (
-                        <circle key={i} cx={px} cy={py} r={4} style={{ fill: s.color }} className="stroke-bg" strokeWidth={2} />
-                      ))
-                    : null}
+                  {s.markers ? pts.map(([px, py], i) => <Marker key={i} shape={s.marker} x={px} y={py} color={s.color} />) : null}
                 </g>
               );
             })}
@@ -407,7 +450,20 @@ export function ScientificChart({
                     onClick={() => onFocusSeries?.(s.id)}
                   >
                     <rect x={-4} y={0} width={colW - 12} height={18} fill="transparent" />
-                    <line x1={0} x2={18} y1={9} y2={9} style={{ stroke: s.color }} strokeWidth={active ? 3.5 : 2.5} strokeLinecap="round" />
+                    {s.line === false ? (
+                      <Marker shape={s.marker} x={9} y={9} color={s.color} />
+                    ) : (
+                      <line
+                        x1={0}
+                        x2={18}
+                        y1={9}
+                        y2={9}
+                        style={{ stroke: s.color }}
+                        strokeDasharray={s.dashed ? '5 3' : undefined}
+                        strokeWidth={active ? 3.5 : 2.5}
+                        strokeLinecap="round"
+                      />
+                    )}
                     <text x={26} y={9} dominantBaseline="middle" fontSize={12} className={cx('nf-num', active ? 'fill-ink' : 'fill-ink-muted')}>
                       {s.label}
                     </text>

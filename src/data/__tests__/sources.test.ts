@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BENCH, ERLENMEYERS, GLASSWARE, VISIBLE_RANGE } from '../apparatus';
 import { CIE_1931_2DEG, CIE_D65, CIELAB, SRGB } from '../color';
+import { METALS_AT_SIZE, SERIES_LIMITS, SERIES_VARIABLES } from '../compare';
 import { CONSTANTS } from '../constants';
 import { DAMPING_A, DRUDE } from '../drude';
 import { EXPERIMENTS, STOCK_SIZING } from '../experiments';
@@ -75,6 +76,9 @@ describe('every value in the data files has a source', () => {
     ['UVVIS', UVVIS],
     ['HAISS', HAISS],
     ['TEM', TEM],
+    ['SERIES_VARIABLES', SERIES_VARIABLES],
+    ['SERIES_LIMITS', SERIES_LIMITS],
+    ['METALS_AT_SIZE', METALS_AT_SIZE],
     ['STOCK_SIZING', STOCK_SIZING],
     ['ERLENMEYERS', ERLENMEYERS],
     ['BENCH', BENCH],

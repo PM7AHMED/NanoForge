@@ -13,6 +13,29 @@ export function niceTicks(lo: number, hi: number, count = 6): { ticks: number[];
   return { ticks, step };
 }
 
+/**
+ * Ticks of a logarithmic axis over [lo, hi] (lo > 0): 1, 2 and 5 × 10ⁿ;
+ * 1, 2, 3 and 5 × 10ⁿ, or every 1–9 × 10ⁿ, when the range is short. Each tick carries the decimals it
+ * needs (0.2 → 1, 0.05 → 2).
+ */
+export function logTicks(lo: number, hi: number): { ticks: number[]; decimals: number[] } {
+  if (!(lo > 0 && hi > lo)) return { ticks: [lo], decimals: [stepDecimals(lo)] };
+  const make = (mantissas: number[]) => {
+    const ticks: number[] = [];
+    for (let e = Math.floor(Math.log10(lo)); e <= Math.ceil(Math.log10(hi)); e++) {
+      for (const m of mantissas) {
+        const v = Number((m * 10 ** e).toPrecision(12));
+        if (v >= lo * (1 - 1e-9) && v <= hi * (1 + 1e-9)) ticks.push(v);
+      }
+    }
+    return ticks;
+  };
+  let ticks = make([1, 2, 5]);
+  if (ticks.length < 4) ticks = make([1, 2, 3, 5]);
+  if (ticks.length < 3) ticks = make([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  return { ticks, decimals: ticks.map((v) => Math.max(0, -Math.floor(Math.log10(v) + 1e-9))) };
+}
+
 /** Decimals needed to print ticks of this step without noise. */
 export function stepDecimals(step: number): number {
   if (!(step > 0)) return 0;
@@ -89,5 +112,17 @@ export function timeRamp(n: number, hue: number, chroma: number): string[] {
   return Array.from({ length: n }, (_, i) => {
     const f = n === 1 ? 1 : i / (n - 1);
     return oklchToHex(0.93 - 0.35 * f, chroma * (0.35 + 0.65 * f), hue);
+  });
+}
+
+/**
+ * The same single-hue ramp for white paper (the run report): mid to dark
+ * lightness so every step reads on white.
+ */
+export function paperRamp(n: number, hue: number, chroma: number): string[] {
+  if (n <= 0) return [];
+  return Array.from({ length: n }, (_, i) => {
+    const f = n === 1 ? 1 : i / (n - 1);
+    return oklchToHex(0.72 - 0.34 * f, Math.max(0.04, chroma) * (0.7 + 0.5 * f), hue);
   });
 }

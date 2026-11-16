@@ -1,52 +1,17 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type Ref } from 'react';
 import { Badge, BidiText, Ltr } from '../../components/ui';
 import { MODEL_LABELS_AR } from '../../data/synthesis';
-import type { TemLevel } from '../../data/tem';
-import { rulerLengthNm, scaleBar, toImage, toSpecimen, type ImagePoint, type TemView } from '../../engine/analysis';
+import { rulerLengthNm, toImage, toSpecimen, type ImagePoint, type TemView } from '../../engine/analysis';
 import type { SynthesisStatus } from '../../engine/synthesis';
 import { cx } from '../../lib/cx';
 import { formatNumber } from '../../lib/units';
 import { STATUS_AR, STATUS_TONE } from '../uvvis/texts';
-import { cssVar, SIM_CAPTION } from './imageExport';
-import { magnificationLabel, type Ruler } from './temModel';
+import { drawAnnotations, SIM_CAPTION } from './imageExport';
+import type { Ruler } from './temModel';
 import type { TemImage } from './useTemImage';
 
 /** Smallest drag that counts as a ruler, CSS px. */
 const MIN_DRAG_PX = 4;
-
-/** Scale bar (bottom left) and magnification (top left), drawn into the image so they export with it. */
-function drawAnnotations(ctx: CanvasRenderingContext2D, size: number, level: TemLevel, hrtem: boolean) {
-  const bar = scaleBar(level);
-  const len = bar.fraction * size;
-  const m = size * 0.04;
-  const h = Math.max(4, size * 0.011);
-  const font = Math.round(size * 0.027);
-  const mono = cssVar('--nf-font-mono') || 'monospace';
-  ctx.save();
-  ctx.font = `500 ${font}px ${mono}`;
-  ctx.textBaseline = 'alphabetic';
-
-  // Scale bar on a dark plate.
-  const label = `${formatNumber(bar.nm, 0)} nm`;
-  const plateW = Math.max(len, ctx.measureText(label).width) + 2 * font * 0.6;
-  const plateH = h + font * 1.9;
-  ctx.fillStyle = 'rgba(10, 14, 22, 0.62)';
-  ctx.fillRect(m - font * 0.6, size - m - plateH + font * 0.45, plateW, plateH);
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(m, size - m - h, len, h);
-  ctx.textAlign = 'center';
-  ctx.fillText(label, m + len / 2, size - m - h - font * 0.45);
-
-  // Magnification and mode.
-  const mag = `${magnificationLabel(level)}${hrtem ? '  HRTEM' : ''}`;
-  ctx.textAlign = 'left';
-  const w = ctx.measureText(mag).width;
-  ctx.fillStyle = 'rgba(10, 14, 22, 0.62)';
-  ctx.fillRect(m - font * 0.6, m - font * 0.5, w + font * 1.2, font * 1.6);
-  ctx.fillStyle = '#ffffff';
-  ctx.fillText(mag, m, m + font * 0.75);
-  ctx.restore();
-}
 
 interface ImagePanelProps {
   image: TemImage | null;

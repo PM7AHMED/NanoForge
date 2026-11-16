@@ -56,7 +56,8 @@ function Row({ label, value, formula, approx }: { label: ReactNode; value: React
   );
 }
 
-function HistogramTab({ ds, svgRef }: { ds: number[]; svgRef: Ref<SVGSVGElement> }) {
+/** Histogram of measured diameters with the fitted lognormal curve (also used by the run report). */
+export function HistogramTab({ ds, svgRef }: { ds: number[]; svgRef?: Ref<SVGSVGElement> }) {
   const data = useMemo(() => {
     if (ds.length < 2) return null;
     const h = histogram(ds);

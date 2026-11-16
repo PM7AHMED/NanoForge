@@ -11,6 +11,15 @@ import {
   type TemView,
 } from '../engine/analysis';
 import type { SrgbColor } from '../engine/color';
+import {
+  auSizeCurve,
+  frensPoints,
+  metalsAtSize,
+  summarizeRun,
+  type FrensMarker,
+  type MetalsAtSize,
+  type RunSummary,
+} from '../engine/compare';
 import { spectrum, type Spectrum, type SpectrumInput } from '../engine/mie';
 import { liquidOpacity } from '../features/reactor/reactorSetup';
 import { measureAliquots, type AliquotRef, type MeasuredSpectrum } from '../features/uvvis/uvvisModel';
@@ -109,6 +118,19 @@ const api = {
   renderTem(specimen: TemSpecimen, view: TemView, opts: RenderOptions): Uint8ClampedArray {
     const pixels = renderTem(specimen, view, opts);
     return transfer(pixels, [pixels.buffer]);
+  },
+  /** /compare: one headless run of a series (or a default experiment), read at its end. */
+  compareRun(params: SimParams): RunSummary {
+    const r = summarizeRun(params);
+    return transfer(r, [r.absorbance.buffer]);
+  },
+  /** /compare: the Au size law over a citrate/Au range and Frens' published points. */
+  frensReference(from: number, to: number): { curve: { x: number[]; y: number[] }; points: FrensMarker[] } {
+    return { curve: auSizeCurve(from, to), points: frensPoints() };
+  },
+  /** /compare: Mie spectra of monodisperse Ag, Au and Pt spheres of one diameter in water. */
+  metalsAtSize(diameterNm: number): MetalsAtSize {
+    return metalsAtSize(diameterNm);
   },
   /** Headless run summarised for the designer's outcome preview and protocol. */
   previewOutcome(params: SimParams): OutcomePreview {
