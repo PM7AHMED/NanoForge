@@ -6,7 +6,7 @@
  * Pure functions; the image is a plain RGBA buffer (the UI puts it on a canvas).
  */
 import { d111, METAL_IDS, METALS, nearestNeighbour, type MetalId } from '../../data/metals';
-import { HRTEM_LEVEL, TEM, type TemLevel } from '../../data/tem';
+import { HRTEM_LEVEL, TEM, TEM_LEVELS, type TemLevel } from '../../data/tem';
 import { atomsPerParticle } from '../mie/distribution';
 import type { SynthesisStatus } from '../synthesis/types';
 import { hashSeed, mulberry32 } from './instrument';
@@ -125,7 +125,7 @@ export function generateSpecimen(input: TemSampleInput, opts: { count?: number }
   const lnS = Math.log(Math.max(1, input.sigmaG));
   const diameters = Array.from({ length: n }, () => input.dMedian * Math.exp(lnS * gaussian(rand)));
   const gap = TEM.specimen.minGap.value;
-  const grid = new Grid(Math.max(...diameters) + gap);
+  const grid = new Grid(diameters.reduce((m, d) => Math.max(m, d), 0) + gap);
   const placed: TemParticle[] = [];
 
   const fits = (x: number, y: number, r: number, cluster: number) => {
@@ -440,6 +440,35 @@ export function autoMeasure(specimen: TemSpecimen, view: TemView): AutoMeasureme
     else out.diameters.push(Math.max(0.1, p.d + e));
   }
   return out;
+}
+
+/** The default magnification of a specimen and what its field holds. */
+export interface LevelChoice {
+  level: TemLevel;
+  /** Particles the automatic analysis keeps in that field. */
+  analysable: number;
+  /** Particles left out there because they sit in clusters. */
+  excludedAggregated: number;
+  /** Whether the field holds at least TEM.minAnalysable particles. */
+  enough: boolean;
+}
+
+/**
+ * The highest magnification whose field holds at least TEM.minAnalysable
+ * particles for the automatic analysis (separate, wholly inside). When no
+ * level does, the one holding the most (the higher magnification on a tie),
+ * flagged `enough: false`.
+ */
+export function chooseLevel(specimen: TemSpecimen): LevelChoice {
+  const min = TEM.minAnalysable.value;
+  let best: LevelChoice | null = null;
+  for (const level of [...TEM_LEVELS].reverse()) {
+    const m = autoMeasure(specimen, viewFor(specimen, level));
+    const choice = { level, analysable: m.diameters.length, excludedAggregated: m.excludedAggregated, enough: m.diameters.length >= min };
+    if (choice.enough) return choice;
+    if (!best || choice.analysable > best.analysable) best = choice;
+  }
+  return best as LevelChoice;
 }
 
 // ---------------------------------------------------------------------------

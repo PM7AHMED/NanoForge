@@ -17,7 +17,7 @@ export interface ReactorSetup {
   initialVolumeL: number;
   /** Liquid once every reagent is in, L. */
   finalVolumeL: number;
-  /** The smallest standard Erlenmeyer that holds the final volume. */
+  /** The smallest standard Erlenmeyer that keeps the final volume at most ~60% full. */
   flask: ErlenmeyerSpec;
   /** The reagent added during the run (the one with an addition time). */
   addedReagent: ReagentId;

@@ -1,4 +1,4 @@
-import { BENCH, ERLENMEYERS, GLASSWARE, VISIBLE_RANGE } from '../../data/apparatus';
+import { BENCH, ERLENMEYERS, FLASK_FILL, GLASSWARE, VISIBLE_RANGE } from '../../data/apparatus';
 import { CIE_1931_2DEG, CIE_D65, CIELAB, SRGB } from '../../data/color';
 import { METALS_AT_SIZE, SERIES_LIMITS, SERIES_VARIABLES } from '../../data/compare';
 import { CONSTANTS } from '../../data/constants';
@@ -142,6 +142,7 @@ const LABELS_AR: Record<string, string> = {
   wall: 'سماكة الجدار',
   heelRadius: 'نصف قطر الانحناء',
   graduations: 'التدريجات',
+  maxFill: 'أقصى امتلاء لدورق التفاعل',
   ambient: 'حرارة الغرفة',
   waterBoiling: 'غليان الماء',
   stirRate: 'سرعة التحريك',
@@ -172,6 +173,7 @@ const LABELS_AR: Record<string, string> = {
   detectorWidth: 'عرض الكاشف المرجعي',
   imageSize: 'حجم الصورة',
   measurementError: 'خطأ القياس',
+  minAnalysable: 'أدنى عدد جسيمات للتحليل',
   manualTarget: 'جسيمات القياس اليدوي',
   fringesToMeasure: 'أهداب القياس',
   coverage: 'تغطية الشبكة',
@@ -358,6 +360,6 @@ export function buildConstantGroups(): ConstantGroup[] {
     { id: 'uvvis', titleAr: 'مقياس الطيف UV-Vis وتقدير الحجم', file: 'uvvis.ts', rows: rowsOf({ UVVIS, HAISS }) },
     { id: 'tem', titleAr: 'المجهر الإلكتروني النافذ (TEM)', file: 'tem.ts', rows: rowsOf({ TEM }) },
     { id: 'compare', titleAr: 'المقارنة', file: 'compare.ts', rows: rowsOf({ SERIES_VARIABLES, SERIES_LIMITS, METALS_AT_SIZE }) },
-    { id: 'apparatus', titleAr: 'الأدوات والمفاعل', file: 'apparatus.ts', rows: rowsOf({ ERLENMEYERS, BENCH, GLASSWARE, VISIBLE_RANGE }) },
+    { id: 'apparatus', titleAr: 'الأدوات والمفاعل', file: 'apparatus.ts', rows: rowsOf({ ERLENMEYERS, FLASK_FILL, BENCH, GLASSWARE, VISIBLE_RANGE }) },
   ];
 }

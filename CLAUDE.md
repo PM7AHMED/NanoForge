@@ -46,7 +46,7 @@ src/data/           metals.ts, reagents.ts, experiments.ts, types.ts (sourced co
                     constants.ts (CODATA), medium.ts (water), drude.ts (size correction)
                     synthesis.ts (synthesis-model parameters, calibrated values, Arabic warnings)
                     safety.ts (PPE and waste handling for the designer's safety sheet)
-                    apparatus.ts (Erlenmeyer sizes, bench temperatures, stir rate for /reactor)
+                    apparatus.ts (Erlenmeyer sizes 50–1000 mL and the 60% fill limit, bench temperatures, stir rate)
                     uvvis.ts (spectrophotometer ranges, noise, Beer–Lambert limit, Haiss 2007 constants)
                     tem.ts (fields of view, scale bars, grid coverage, contrast, measurement error for /tem)
                     compare.ts (series variables and limits, out-of-range warnings, same-size tab for /compare)
@@ -65,7 +65,9 @@ src/engine/analysis/ stoichiometry.ts: stock masses, moles, ratios, electron bal
                     uvvis.ts: λmax and FWHM by the paper's four-step baseline method (analyzeSpectrum)
                     instrument.ts: seeded noise and drift, Savitzky–Golay; sizeEstimate.ts: Haiss, Mie λmax→d
                     (dipole table with the sample's own optics incl. broadening; two branches around d*)
-                    tem.ts: specimen from an aliquot (seeded by its id), RGBA image, ruler, auto analysis,
+                    flask.ts: reactionFlask() (smallest Erlenmeyer kept at most 60% full; designer and /reactor)
+                    tem.ts: specimen from an aliquot (seeded by its id, 2 µm grid), RGBA image, ruler, auto analysis,
+                    chooseLevel() (default magnification: highest holding ≥ 30 analysable particles),
                     Freedman–Diaconis histogram, lognormal fit, nano readouts (SSA, surface atoms), d111
 src/engine/color/   spectrumToSRGB() (CIE XYZ → sRGB), CIELAB, HSL
 docs/model.md       model equations, parameters, calibration, limitations (Arabic; shown on /references)

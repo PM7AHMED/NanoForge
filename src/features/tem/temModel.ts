@@ -1,6 +1,6 @@
 import type { MetalId } from '../../data/metals';
 import { TEM, type TemLevel } from '../../data/tem';
-import { D111_NM, magnification, type TemSampleInput } from '../../engine/analysis';
+import { chooseLevel, D111_NM, magnification, type TemSampleInput, type TemSpecimen } from '../../engine/analysis';
 import type { TimelinePoint } from '../../engine/synthesis';
 import { formatNumber } from '../../lib/units';
 
@@ -25,8 +25,14 @@ export function sampleInput(id: string, metal: MetalId, state: TimelinePoint): T
   };
 }
 
-/** Starting magnification: the highest for platinum (2–3 nm particles), the widest field otherwise. */
-export const defaultLevel = (metal: MetalId): TemLevel => (metal === 'Pt' ? 2 : 0);
+/** Level shown before a specimen exists (500 nm field). */
+const FALLBACK_LEVEL: TemLevel = 1;
+
+/**
+ * Starting magnification of a specimen: the highest whose field holds enough
+ * particles for a size distribution (chooseLevel).
+ */
+export const defaultLevel = (specimen: TemSpecimen | null): TemLevel => (specimen ? chooseLevel(specimen).level : FALLBACK_LEVEL);
 
 /** Magnification as shown on a TEM, e.g. "57 kx" (two significant figures). */
 export function magnificationLabel(level: TemLevel): string {
@@ -36,7 +42,11 @@ export function magnificationLabel(level: TemLevel): string {
   return `${formatNumber(rounded, digits)} kx`;
 }
 
-export const fovLabel = (level: TemLevel) => `${formatNumber(TEM.fieldOfView[level].value, 0)} nm`;
+/** Field of view, "500 nm" or "2 µm" from 1000 nm up. */
+export function fovLabel(level: TemLevel): string {
+  const nm = TEM.fieldOfView[level].value;
+  return nm >= 1000 ? `${formatNumber(nm / 1000, 0)} µm` : `${formatNumber(nm, 0)} nm`;
+}
 
 /** Teaching note shown with the d111 comparison. */
 export const AG_AU_NOTE =

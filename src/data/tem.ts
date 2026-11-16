@@ -27,13 +27,21 @@ const range = (min: number, max: number, unit: string, source: string, isApproxi
 });
 
 /** One value per magnification level. */
-type PerLevel = [Quantity, Quantity, Quantity];
+type PerLevel = [Quantity, Quantity, Quantity, Quantity];
 
 export const TEM = {
-  /** Width of the square field of view at each magnification level, nm (low → high). */
-  fieldOfView: [q(500, 'nm', SRC_SPEC), q(150, 'nm', SRC_SPEC), q(30, 'nm', SRC_SPEC)] as PerLevel,
+  /**
+   * Width of the square field of view at each magnification level, nm (low → high).
+   * The 2 µm field is for large particles (≈ 50 nm and up), where 500 nm holds too few.
+   */
+  fieldOfView: [q(2000, 'nm', SRC_SPEC), q(500, 'nm', SRC_SPEC), q(150, 'nm', SRC_SPEC), q(30, 'nm', SRC_SPEC)] as PerLevel,
   /** Scale bar drawn at each level, nm. */
-  scaleBar: [q(100, 'nm', SRC_SPEC, false), q(20, 'nm', SRC_SPEC, false), q(5, 'nm', SRC_SPEC, false)] as PerLevel,
+  scaleBar: [
+    q(500, 'nm', SRC_SPEC, false),
+    q(100, 'nm', SRC_SPEC, false),
+    q(20, 'nm', SRC_SPEC, false),
+    q(5, 'nm', SRC_SPEC, false),
+  ] as PerLevel,
   /**
    * Width of a reference detector, mm (2048 pixels of 14 µm). The magnification
    * shown in the corner is this width ÷ the field of view.
@@ -43,6 +51,11 @@ export const TEM = {
   imageSize: q(1024, 'px', SRC_CHOICE, false),
   /** Standard deviation of the simulated error of the automatic analysis, nm. */
   measurementError: q(0.3, 'nm', SRC_SPEC),
+  /**
+   * Analysable particles (separate, wholly inside the image) the default
+   * magnification should hold for a size distribution.
+   */
+  minAnalysable: q(30, '1', SRC_SPEC),
   /** Particles the student measures by hand. */
   manualTarget: q(20, '1', SRC_SPEC, false),
   /** Lattice fringes measured across in HRTEM. */
@@ -50,8 +63,11 @@ export const TEM = {
   specimen: {
     /** Fraction of the grid area covered by particles (sets how many are drawn). */
     coverage: q(0.1, '1', SRC_CHOICE),
-    /** Most particles drawn on the 500 nm field. */
-    maxParticles: q(5000, '1', SRC_CHOICE, false),
+    /**
+     * Most particles drawn on the 2 µm grid (the same cap per area as 5000 on
+     * 500 nm); only platinum below ≈ 2.4 nm reaches it.
+     */
+    maxParticles: q(80000, '1', SRC_CHOICE, false),
     /** Smallest gap between separate particles (the capping layer keeps them apart), nm. */
     minGap: q(1, 'nm', SRC_CHOICE),
     /** Particles per cluster in an aggregating sample. */
@@ -78,7 +94,7 @@ export const TEM = {
   },
 };
 
-/** Magnification levels: 0 = widest field, 2 = highest (HRTEM possible). */
-export type TemLevel = 0 | 1 | 2;
-export const TEM_LEVELS: readonly TemLevel[] = [0, 1, 2];
-export const HRTEM_LEVEL: TemLevel = 2;
+/** Magnification levels: 0 = widest field (2 µm), 3 = highest (HRTEM possible). */
+export type TemLevel = 0 | 1 | 2 | 3;
+export const TEM_LEVELS: readonly TemLevel[] = [0, 1, 2, 3];
+export const HRTEM_LEVEL: TemLevel = 3;

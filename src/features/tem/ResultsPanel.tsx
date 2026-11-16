@@ -1,6 +1,6 @@
 import { useId, useMemo, useRef, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import { ScientificChart, type ChartSeries } from '../../components/chart';
-import { ApproxBadge, Badge, BidiText, Button, Formula, Ltr, NumUnit } from '../../components/ui';
+import { ApproxBadge, Badge, BidiText, Button, Formula, Ltr, NumUnit, WarningBanner } from '../../components/ui';
 import { METAL_IDS, METALS, type MetalId } from '../../data/metals';
 import { MODEL_LABELS_AR } from '../../data/synthesis';
 import { TEM } from '../../data/tem';
@@ -25,6 +25,27 @@ import { AG_AU_NOTE, type Ruler } from './temModel';
 
 export type ResultsTab = 'hist' | 'nano' | 'uv' | 'd111';
 export type DataKind = 'auto' | 'manual';
+
+/** The sample gives fewer analysable particles than TEM.minAnalysable at every magnification. */
+export interface Shortage {
+  /** Analysable particles in the best field. */
+  n: number;
+  /** That field, e.g. "2 µm". */
+  field: string;
+  /** Why: large particles, or most of them in clusters. */
+  cause: 'size' | 'clusters';
+  /** Median diameter of the sample, nm. */
+  dMedian: number;
+}
+
+function shortageText(s: Shortage): string {
+  const count = `الجسيمات المنفردة القابلة للتحليل في الحقل ${s.field}: ${formatNumber(s.n, 0)} فقط، والمطلوب نحو ${formatNumber(TEM.minAnalysable.value, 0)}. `;
+  const why =
+    s.cause === 'clusters'
+      ? 'معظم الجسيمات في تكتّلات، والتحليل التلقائي يقيس الجسيمات المنفردة فقط. '
+      : `الجسيمات كبيرة (الوسيط ≈ ${formatNumber(s.dMedian, 0)} nm)، فلا يتّسع الحقل إلا لعدد قليل منها. `;
+  return `${count}${why}الإحصاء أدناه تقريبي؛ في المختبر تُصوَّر مواضع عدّة من الشبكة وتُجمع قياساتها.`;
+}
 
 /** The UV-Vis size estimate of the same aliquot (Mie table inversion of λmax). */
 export type UvCompare =
@@ -294,6 +315,8 @@ interface ResultsPanelProps {
   diameters: number[];
   /** One line on where the numbers come from. */
   sourceNote: string | null;
+  /** Set when the sample cannot give enough particles for a size distribution. */
+  shortage: Shortage | null;
   kind: DataKind;
   /** Which data sets exist (the switch shows when both do). */
   available: Record<DataKind, boolean>;
@@ -321,6 +344,7 @@ export function ResultsPanel({
   metal,
   diameters,
   sourceNote,
+  shortage,
   kind,
   available,
   onKind,
@@ -395,6 +419,11 @@ export function ResultsPanel({
             {st && st.n > 1 ? <NumUnit value={formatNumber(st.pdi, 0)} unit="%" /> : <NumUnit value="—" />}
           </Tile>
         </dl>
+        {shortage ? (
+          <WarningBanner title="عدد الجسيمات غير كافٍ" className="px-3 py-2">
+            {shortageText(shortage)}
+          </WarningBanner>
+        ) : null}
         {sourceNote ? (
           <p className="text-xs text-ink-muted">
             <BidiText>{sourceNote}</BidiText>

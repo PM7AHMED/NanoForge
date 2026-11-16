@@ -2,7 +2,7 @@ import { BidiText, Formula, NumUnit, Tooltip } from '../../components/ui';
 import { STOCK_SIZING, type Experiment, type ReagentStep } from '../../data/experiments';
 import { METALS } from '../../data/metals';
 import { REAGENTS, type ReagentId } from '../../data/reagents';
-import type { Stoichiometry } from '../../engine/analysis';
+import { reactionFlask, type Stoichiometry } from '../../engine/analysis';
 import { cx } from '../../lib/cx';
 import { formatNumber, splitQuantity, toDisplay } from '../../lib/units';
 import type { Design } from '../../store/design';
@@ -24,9 +24,9 @@ function Tile({ label, value, hint }: { label: string; value: string; hint?: str
         <Qty text={value} />
       </dd>
       {hint ? (
-        <p className="text-xs text-ink-muted">
+        <dd className="text-xs text-ink-muted">
           <BidiText>{hint}</BidiText>
-        </p>
+        </dd>
       ) : null}
     </div>
   );
@@ -119,8 +119,15 @@ export function QuantitiesTab({ experiment, design, stoich, onStockVolumeChange,
       hint: `${formatNumber(toDisplay(e.supplied, 'µmol'), 0)} ÷ ${formatNumber(toDisplay(e.needed, 'µmol'), 0)} µmol e⁻`,
     });
   }
+  const flask = reactionFlask(stoich.finalVolume);
+  const fillPct = formatNumber(flask.fill * 100, 0);
   tiles.push(
     { label: 'الحجم النهائي', value: fmtMl(stoich.finalVolume) },
+    {
+      label: 'دورق التفاعل',
+      value: `${formatNumber(toDisplay(flask.spec.capacity.value, 'mL'), 0)} mL`,
+      hint: `مخروطي، يمتلئ إلى ${fillPct}%`,
+    },
     { label: `تركيز ${metal.symbol} النهائي`, value: fmtMm(stoich.finalMetalConcentration) },
     { label: `كتلة ${metal.nameAr} النظرية`, value: fmtMg(stoich.theoreticalMetalMassMg) },
   );

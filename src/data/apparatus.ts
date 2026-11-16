@@ -57,16 +57,35 @@ function spec(
 }
 
 /**
- * Narrow-neck Erlenmeyer flasks, ascending capacity. The reactor uses the
- * smallest one that holds the run's final volume.
+ * Narrow-neck Erlenmeyer flasks, ascending capacity. The reaction flask is the
+ * smallest one that keeps the run's final volume at or below FLASK_FILL.maxFill
+ * of its capacity (engine/analysis/flask.ts).
  * Ø × height × neck Ø, mm (DURAN catalogue): 50 mL 51 × 80 × 22;
- * 100 mL 64 × 105 × 22; 250 mL 85 × 145 × 34.
+ * 100 mL 64 × 105 × 22; 250 mL 85 × 145 × 34; 500 mL 105 × 180 × 34;
+ * 1000 mL 131 × 220 × 42.
  */
 export const ERLENMEYERS: readonly ErlenmeyerSpec[] = [
   spec(50, [51, 80, 22], 1.2, 4, [10, 20, 30, 40]),
   spec(100, [64, 105, 22], 1.3, 5, [25, 50, 75]),
   spec(250, [85, 145, 34], 1.6, 7, [50, 100, 150, 200]),
+  spec(500, [105, 180, 34], 1.8, 9, [100, 200, 300, 400]),
+  spec(1000, [131, 220, 42], 2.0, 11, [200, 400, 600, 800]),
 ];
+
+/** How full the reaction flask may be. */
+export const FLASK_FILL = {
+  /**
+   * Largest share of the nominal capacity the liquid may take, so a stirred or
+   * boiling solution has head space and does not splash out of the neck.
+   */
+  maxFill: {
+    value: 0.6,
+    unit: '1',
+    source:
+      'ممارسة مختبرية شائعة: لا يُملأ الدورق المخروطي الذي يُحرَّك أو يُسخَّن فوق نصف سعته إلى ثلاثة أخماسها تقريباً (قيمة تعليمية في NanoForge)',
+    isApproximate: true,
+  },
+} satisfies Record<string, Quantity>;
 
 export const BENCH = {
   /** Room temperature of the simulated lab; the heater is off at or below it, K. */

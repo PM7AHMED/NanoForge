@@ -105,7 +105,7 @@ export function ReportPage() {
     y: m.shown,
   }));
 
-  // TEM: the last aliquot that holds particles, at the metal's default magnification.
+  // TEM: the last aliquot that holds particles, at its default magnification (enough particles to analyse).
   const temAliquot = [...measured].reverse().find((m) => m.state.dMedian > 0 && m.state.X > 0) ?? null;
   const temKey = temAliquot ? JSON.stringify([temAliquot.id, metal, temAliquot.state]) : null;
   const specimen = useMemo(() => {
@@ -114,7 +114,7 @@ export function ReportPage() {
     // temKey covers the aliquot, the metal and the state.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [temKey]);
-  const level = defaultLevel(metal);
+  const level = useMemo(() => defaultLevel(specimen), [specimen]);
   const view = useMemo(() => (specimen ? viewFor(specimen, level) : null), [specimen, level]);
   const { image } = useTemImage(withTem ? specimen : null, withTem ? view : null, false);
   const [imageUrl, setImageUrl] = useState<{ key: string; url: string } | null>(null);

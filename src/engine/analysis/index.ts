@@ -1,3 +1,4 @@
+export { reactionFlask, type FlaskChoice } from './flask';
 export {
   computeStoichiometry,
   defaultStockVolume,
@@ -36,6 +37,7 @@ export {
   atomsAcross,
   atomsPerParticle,
   autoMeasure,
+  chooseLevel,
   closestD111,
   clusteredShare,
   D111_NM,
@@ -60,6 +62,7 @@ export {
   viewFor,
   type AutoMeasurement,
   type Histogram,
+  type LevelChoice,
   type ImagePoint,
   type LognormalFit,
   type RenderOptions,

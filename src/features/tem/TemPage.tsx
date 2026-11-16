@@ -7,6 +7,7 @@ import { HRTEM_LEVEL, TEM, type TemLevel } from '../../data/tem';
 import { UVVIS } from '../../data/uvvis';
 import {
   autoMeasure,
+  chooseLevel,
   diameterFromPeak,
   diametersCsv,
   generateSpecimen,
@@ -22,8 +23,8 @@ import { aliquotLabel, defaultDilution, dilutionFactor, processAliquot, rangeOf,
 import { imagePngBlob } from './imageExport';
 import { ImagePanel } from './ImagePanel';
 import { MicroscopeSidebar, type ToolMode } from './MicroscopeSidebar';
-import { ResultsPanel, type DataKind, type ResultsTab, type UvCompare } from './ResultsPanel';
-import { defaultLevel, magnificationLabel, sampleInput, type Ruler } from './temModel';
+import { ResultsPanel, type DataKind, type ResultsTab, type Shortage, type UvCompare } from './ResultsPanel';
+import { fovLabel, magnificationLabel, sampleInput, type Ruler } from './temModel';
 import { useTemImage } from './useTemImage';
 
 /** Phone layout (< 768 px): one zone at a time. */
@@ -57,7 +58,8 @@ export function TemPage() {
     requestedAliquot && source.aliquots.some((a) => a.id === requestedAliquot) ? requestedAliquot : (source.aliquots.at(-1)?.id ?? null),
   );
   const aliquot = source.aliquots.find((a) => a.id === aliquotId) ?? source.aliquots.at(-1) ?? null;
-  const [level, setLevel] = useState<TemLevel>(() => defaultLevel(metal));
+  // The magnification the user picked for the sample on the grid; otherwise its default (chooseLevel).
+  const [picked, setPicked] = useState<{ key: string; level: TemLevel } | null>(null);
   const [hrtem, setHrtem] = useState(false);
   const [mode, setMode] = useState<ToolMode>('ruler');
   const [ruler, setRuler] = useState<Ruler | null>(null);
@@ -67,15 +69,14 @@ export function TemPage() {
   const [tab, setTab] = useState<ResultsTab>('hist');
   const [mobile, setMobile] = useState<MobileView>('image');
 
-  // A new run: its last aliquot at the metal's default magnification.
+  // A new run: its last aliquot (at its default magnification).
   const lastSource = useRef(source.key);
   useEffect(() => {
     if (lastSource.current === source.key) return;
     lastSource.current = source.key;
     setAliquotId(source.aliquots.at(-1)?.id ?? null);
-    setLevel(defaultLevel(metal));
     setHrtem(false);
-  }, [source, metal]);
+  }, [source]);
 
   // A new aliquot on the grid: start measuring afresh.
   const aliquotKey = `${source.key}|${aliquot?.id ?? ''}`;
@@ -110,6 +111,10 @@ export function TemPage() {
     // stateKey covers the aliquot, the metal and the state.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stateKey]);
+  // Default magnification: the highest whose field holds enough particles to analyse.
+  const fit = useMemo(() => (specimen && specimen.particles.length > 0 ? chooseLevel(specimen) : null), [specimen]);
+  const level: TemLevel = picked?.key === aliquotKey ? picked.level : (fit?.level ?? 1);
+  const setLevel = (l: TemLevel) => setPicked({ key: aliquotKey, level: l });
   const view = useMemo(() => (specimen ? viewFor(specimen, level) : null), [specimen, level]);
   const hrtemOn = hrtem && level === HRTEM_LEVEL;
   const { image, pending, error } = useTemImage(specimen, view, hrtemOn);
@@ -152,6 +157,17 @@ export function TemPage() {
     // Once per aliquot: a change of magnification does not re-run it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [specimen, aliquotKey]);
+
+  // The sample gives too few particles at every magnification (large particles or clusters).
+  const shortage: Shortage | null =
+    fit && !fit.enough
+      ? {
+          n: fit.analysable,
+          field: fovLabel(fit.level),
+          cause: fit.excludedAggregated > fit.analysable ? 'clusters' : 'size',
+          dMedian: state?.dMedian ?? 0,
+        }
+      : null;
 
   const shownKind: DataKind = kind === 'auto' ? (auto ? 'auto' : 'manual') : manual.length > 0 ? 'manual' : 'auto';
   const diameters = useMemo(
@@ -247,6 +263,7 @@ export function TemPage() {
             metal={metal}
             diameters={diameters}
             sourceNote={sourceNote}
+            shortage={shortage}
             kind={shownKind}
             available={{ auto: auto !== null, manual: manual.length > 0 }}
             onKind={setKind}

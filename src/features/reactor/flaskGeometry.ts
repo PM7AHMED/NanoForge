@@ -1,4 +1,5 @@
-import { ERLENMEYERS, type ErlenmeyerSpec } from '../../data/apparatus';
+import type { ErlenmeyerSpec } from '../../data/apparatus';
+import { reactionFlask } from '../../engine/analysis';
 
 /**
  * Inner shape of an Erlenmeyer flask as a solid of revolution, in m, measured
@@ -72,9 +73,9 @@ function bisect(f: (x: number) => number, lo: number, hi: number): number {
   return (lo + hi) / 2;
 }
 
-/** The smallest flask in the data file that holds `volumeL` (the largest if none does). */
+/** The reaction flask for a final volume: the smallest that stays at most ~60% full (reactionFlask). */
 export function flaskFor(volumeL: number): ErlenmeyerSpec {
-  return ERLENMEYERS.find((f) => f.capacity.value >= volumeL - 1e-12) ?? (ERLENMEYERS[ERLENMEYERS.length - 1] as ErlenmeyerSpec);
+  return reactionFlask(volumeL).spec;
 }
 
 /** The flask shape built from a data-file spec. */

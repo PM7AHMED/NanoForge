@@ -25,11 +25,19 @@ describe('Erlenmeyer flask geometry', () => {
     for (const g of f.graduations.value) expect(g).toBeLessThan(f.capacity.value);
   });
 
-  it('picks the smallest flask that holds the volume', () => {
+  it('picks the smallest flask that stays at most ~60% full', () => {
     expect(flaskFor(0.022).capacity.value).toBe(0.05);
     expect(flaskFor(0.0525).capacity.value).toBe(0.1);
-    expect(flaskFor(0.225).capacity.value).toBe(0.25);
-    expect(flaskFor(9).capacity.value).toBe(0.25);
+    expect(flaskFor(0.225).capacity.value).toBe(0.5);
+    expect(flaskFor(0.45).capacity.value).toBe(1);
+    expect(flaskFor(9).capacity.value).toBe(1);
+  });
+
+  it('keeps the liquid below the shoulder of the chosen flask at every designer limit', () => {
+    for (const v of [0.022, 0.0525, 0.1, 0.225, 0.45]) {
+      const s = flaskShape(flaskFor(v));
+      expect(heightForVolume(s, v)).toBeLessThan(s.shoulderHeight);
+    }
   });
 
   it('integrates a cylinder exactly', () => {
@@ -63,7 +71,7 @@ describe('reactor setup per experiment', () => {
     expect(s.heat).toBe(0);
     expect(s.boiling).toBe(false);
     expect(s.vialCount).toBe(7);
-    expect(s.flask.capacity.value).toBe(0.25);
+    expect(s.flask.capacity.value).toBe(0.5);
   });
 
   it('starts gold at 20 mL with a pipette, heated to boiling', () => {

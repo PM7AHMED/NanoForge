@@ -12,8 +12,18 @@ export interface TemImage {
   hrtem: boolean;
 }
 
+/** The specimen cut to the particles that reach into the view (renderTem skips the rest anyway). */
+function inView(specimen: TemSpecimen, view: TemView): TemSpecimen {
+  const x0 = view.cx - view.fov / 2;
+  const y0 = view.cy - view.fov / 2;
+  const particles = specimen.particles.filter(
+    (p) => p.x + p.d / 2 >= x0 && p.x - p.d / 2 <= x0 + view.fov && p.y + p.d / 2 >= y0 && p.y - p.d / 2 <= y0 + view.fov,
+  );
+  return { ...specimen, particles };
+}
+
 /**
- * Renders the view in the worker. The previous image stays on screen while
+ * Renders the view in the worker; only the particles in the view are sent. The previous image stays on screen while
  * the next one is on its way.
  */
 export function useTemImage(specimen: TemSpecimen | null, view: TemView | null, hrtem: boolean) {
@@ -26,7 +36,7 @@ export function useTemImage(specimen: TemSpecimen | null, view: TemView | null, 
     if (!key || !specimen || !view) return;
     let cancelled = false;
     mieWorker()
-      .renderTem(specimen, view, { size, hrtem })
+      .renderTem(inView(specimen, view), view, { size, hrtem })
       .then((pixels) => {
         if (cancelled) return;
         setImage({ key, size, pixels, view, hrtem });

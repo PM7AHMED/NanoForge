@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { TEM, TEM_LEVELS } from '../../../data/tem';
+import { HRTEM_LEVEL, TEM, TEM_LEVELS } from '../../../data/tem';
 import {
   atomsAcross,
   autoMeasure,
+  chooseLevel,
   closestD111,
   clusteredShare,
   D111_NM,
@@ -68,8 +69,8 @@ describe('TEM specimen', () => {
     expect(b).toEqual(a);
     for (const level of TEM_LEVELS) {
       const view = viewFor(a, level);
-      const img1 = renderTem(a, view, { size: 96, hrtem: level === 2 });
-      const img2 = renderTem(b, viewFor(b, level), { size: 96, hrtem: level === 2 });
+      const img1 = renderTem(a, view, { size: 96, hrtem: level === HRTEM_LEVEL });
+      const img2 = renderTem(b, viewFor(b, level), { size: 96, hrtem: level === HRTEM_LEVEL });
       expect(img2).toEqual(img1);
     }
     const other = generateSpecimen(sample({ id: 'run-a:aliquot-25' }));
@@ -99,7 +100,7 @@ describe('TEM specimen', () => {
   it('the particle count follows the grid coverage and stays within the limit', () => {
     const n = particleCount(10, 1.2);
     const meanArea = (Math.PI / 4) * 100 * Math.exp(2 * Math.log(1.2) ** 2);
-    expect(n).toBe(Math.round((TEM.specimen.coverage.value * 500 * 500) / meanArea));
+    expect(n).toBe(Math.round((TEM.specimen.coverage.value * 2000 * 2000) / meanArea));
     expect(particleCount(1, 1.3)).toBe(TEM.specimen.maxParticles.value);
     expect(generateSpecimen(sample({ dMedian: 0 })).particles).toHaveLength(0);
   });
@@ -120,7 +121,7 @@ describe('TEM specimen', () => {
 
   it('the highest magnification centres on a separate particle', () => {
     const spec = generateSpecimen(sample());
-    const v = viewFor(spec, 2);
+    const v = viewFor(spec, HRTEM_LEVEL);
     expect(spec.particles.some((p) => p.cluster < 0 && p.x === v.cx && p.y === v.cy)).toBe(true);
   });
 });
@@ -146,11 +147,69 @@ describe('TEM ruler and scale bar', () => {
     }
   });
 
-  it('scale bars and fields of view are 100/20/5 nm on 500/150/30 nm; magnification rises with the level', () => {
-    expect(TEM_LEVELS.map((l) => scaleBar(l).nm)).toEqual([100, 20, 5]);
-    expect(TEM_LEVELS.map((l) => TEM.fieldOfView[l].value)).toEqual([500, 150, 30]);
-    expect(magnification(1) / magnification(0)).toBeCloseTo(500 / 150, 9);
-    expect(magnification(2)).toBeGreaterThan(magnification(1));
+  it('scale bars and fields of view are 500/100/20/5 nm on 2000/500/150/30 nm; magnification rises with the level', () => {
+    expect(TEM_LEVELS.map((l) => scaleBar(l).nm)).toEqual([500, 100, 20, 5]);
+    expect(TEM_LEVELS.map((l) => TEM.fieldOfView[l].value)).toEqual([2000, 500, 150, 30]);
+    expect(magnification(2) / magnification(1)).toBeCloseTo(500 / 150, 9);
+    expect(magnification(1) / magnification(0)).toBeCloseTo(2000 / 500, 9);
+    expect(magnification(HRTEM_LEVEL)).toBeGreaterThan(magnification(2));
+    expect(HRTEM_LEVEL).toBe(3);
+  });
+});
+
+describe('TEM default magnification', () => {
+  const min = TEM.minAnalysable.value;
+  const fieldOf = (level: number) => TEM.fieldOfView[level as 0]!.value;
+
+  it('the specimen covers the 2 µm field, so large particles have room', () => {
+    expect(generateSpecimen(sample()).field).toBe(2000);
+  });
+
+  it('keeps 500 nm for 10 nm silver and 13 nm gold, and 150 nm for 2.5 nm platinum', () => {
+    expect(fieldOf(chooseLevel(generateSpecimen(sample())).level)).toBe(500);
+    expect(fieldOf(chooseLevel(generateSpecimen(sample({ metal: 'Au', dMedian: 13, sigmaG: 1.1 }))).level)).toBe(500);
+    const pt = chooseLevel(generateSpecimen(sample({ metal: 'Pt', dMedian: 2.5, sigmaG: 1.15 })));
+    expect(fieldOf(pt.level)).toBe(150);
+    expect(pt.enough).toBe(true);
+  });
+
+  it('picks the highest magnification that still holds enough particles', () => {
+    for (const d of [5, 10, 13, 20, 40, 82]) {
+      const spec = generateSpecimen(sample({ metal: 'Au', dMedian: d, sigmaG: 1.1 }));
+      const c = chooseLevel(spec);
+      expect(c.enough, `${d} nm`).toBe(true);
+      expect(c.analysable).toBeGreaterThanOrEqual(min);
+      expect(autoMeasure(spec, viewFor(spec, c.level)).diameters).toHaveLength(c.analysable);
+      // The next higher magnification holds too few.
+      if (c.level < HRTEM_LEVEL) {
+        const up = (c.level + 1) as 1 | 2 | 3;
+        expect(autoMeasure(spec, viewFor(spec, up)).diameters.length, `${d} nm`).toBeLessThan(min);
+      }
+    }
+  });
+
+  it('82 nm gold: the 2 µm field gives at least 30 particles where 500 nm gave about four', () => {
+    const spec = generateSpecimen(sample({ metal: 'Au', dMedian: 82, sigmaG: 1.1 }));
+    const c = chooseLevel(spec);
+    expect(fieldOf(c.level)).toBe(2000);
+    expect(c.analysable).toBeGreaterThanOrEqual(min);
+    expect(autoMeasure(spec, viewFor(spec, 1)).diameters.length).toBeLessThan(10);
+  });
+
+  it('142 nm gold cannot give enough particles: widest field, flagged', () => {
+    const spec = generateSpecimen(sample({ metal: 'Au', dMedian: 142, sigmaG: 1.1 }));
+    const c = chooseLevel(spec);
+    expect(c.level).toBe(0);
+    expect(c.enough).toBe(false);
+    expect(c.analysable).toBeGreaterThan(1);
+    expect(c.analysable).toBeLessThan(min);
+  });
+
+  it('a mostly clustered sample is flagged with the clusters as the cause', () => {
+    const spec = generateSpecimen(sample({ status: 'aggregating', aggFraction: 0.995, dMedian: 40 }));
+    const c = chooseLevel(spec);
+    expect(c.enough).toBe(false);
+    expect(c.excludedAggregated).toBeGreaterThan(c.analysable);
   });
 });
 

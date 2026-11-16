@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type Ref } from 'react';
 import { Badge, BidiText, Ltr } from '../../components/ui';
 import { MODEL_LABELS_AR } from '../../data/synthesis';
+import { HRTEM_LEVEL } from '../../data/tem';
 import { rulerLengthNm, toImage, toSpecimen, type ImagePoint, type TemView } from '../../engine/analysis';
 import type { SynthesisStatus } from '../../engine/synthesis';
 import { cx } from '../../lib/cx';
@@ -69,7 +70,7 @@ export function ImagePanel({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     ctx.putImageData(new ImageData(new Uint8ClampedArray(image.pixels), image.size, image.size), 0, 0);
-    drawAnnotations(ctx, image.size, view.level, image.hrtem && view.level === 2);
+    drawAnnotations(ctx, image.size, view.level, image.hrtem && view.level === HRTEM_LEVEL);
   }, [image, view]);
 
   const setRefs = (el: HTMLCanvasElement | null) => {
@@ -106,7 +107,7 @@ export function ImagePanel({
   const live = drag && view ? { a: drag.a, b: drag.b, length: rulerLengthNm(drag.a, drag.b, view) } : null;
   const shownRuler = live ?? (ruler && view ? { a: toImage(ruler.a, view), b: toImage(ruler.b, view), length: ruler.length } : null);
   const tone = status && status !== 'normal' ? STATUS_TONE[status] : null;
-  const decimals = view && view.level === 2 ? 2 : 1;
+  const decimals = view && view.level === HRTEM_LEVEL ? 2 : 1;
 
   return (
     <section
