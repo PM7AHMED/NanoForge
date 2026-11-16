@@ -187,6 +187,7 @@ export const SERIES_LIMITS = {
 export const OUT_OF_RANGE_WARNINGS: readonly WarningCode[] = [
   'au-ratio-outside-frens',
   'au-slow',
+  'au-incomplete',
   'ag-size-at-limit',
   'ag-low-msa',
   'ag-fast-addition',

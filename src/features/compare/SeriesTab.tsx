@@ -349,7 +349,7 @@ export function SeriesTab({ bar }: { bar: (actions: ReactNode) => ReactNode }) {
                     series={spectraSeries}
                     xDomain={[result.runs[0]!.rangeMin, result.runs[0]!.rangeMax]}
                     xLabel="الطول الموجي (nm)"
-                    yLabel={norm ? 'الامتصاص المطبَّع' : 'الامتصاص (a.u.)'}
+                    yLabel={norm ? 'الامتصاص المطبَّع' : 'الامتصاص A'}
                     xSymbol="λ"
                     ySymbol="A"
                     xUnit="nm"
@@ -407,7 +407,8 @@ export function SeriesTab({ bar }: { bar: (actions: ReactNode) => ReactNode }) {
                 zone === 'table' ? 'max-md:flex-1' : 'max-md:hidden',
               )}
             >
-              <table className="w-full text-sm">
+              <div className="nf-hscroll">
+<table className="w-full text-sm nf-pin max-md:min-w-[34rem]">
                 <caption className="sr-only">قيم تجارب السلسلة</caption>
                 <thead className="text-xs text-ink-muted">
                   <tr className="border-b border-line">
@@ -456,7 +457,7 @@ export function SeriesTab({ bar }: { bar: (actions: ReactNode) => ReactNode }) {
                         <NumUnit value={formatNumber(r.sigmaG, 2)} />
                       </td>
                       <td className="py-1.5 pe-3 max-sm:pe-2">
-                        {r.lambdaMax === null ? <span className="text-ink-muted">{COMPARE_TEXT_AR.noPeak}</span> : <NumUnit value={formatNumber(r.lambdaMax, 1)} />}
+                        {r.lambdaMax === null ? <span className="text-ink-muted">{COMPARE_TEXT_AR.noPeak}</span> : <NumUnit value={formatNumber(r.lambdaMax, 0)} />}
                       </td>
                       <td className="py-1.5 pe-3 max-sm:pe-2 max-sm:hidden">
                         <NumUnit value={r.fwhm === null ? '—' : formatNumber(r.fwhm, 0)} />
@@ -467,12 +468,12 @@ export function SeriesTab({ bar }: { bar: (actions: ReactNode) => ReactNode }) {
                             لم يكتمل
                           </span>
                         ) : (
-                          <NumUnit value={formatNumber(toDisplay(r.t95, 'min'), 2)} />
+                          <NumUnit value={formatNumber(toDisplay(r.t95, 'min'), 1)} />
                         )}
                       </td>
                       <td className="py-1.5 max-sm:text-xs">
                         <span className="flex flex-wrap items-center gap-1.5">
-                          <span className={cx(r.status === 'normal' ? 'text-ink' : STATUS_TONE[r.status] === 'danger' ? 'text-danger' : 'text-warn')}>
+                          <span className={cx(r.status === 'normal' ? 'text-ink' : 'text-warn')}>
                             {STATUS_AR[r.status]}
                           </span>
                           {r.outOfRange.length > 0 ? <OutOfRangeTag reasons={r.outOfRange.map((n) => n.messageAr)} /> : null}
@@ -482,6 +483,7 @@ export function SeriesTab({ bar }: { bar: (actions: ReactNode) => ReactNode }) {
                   ))}
                 </tbody>
               </table>
+</div>
             </section>
           ) : null}
         </div>

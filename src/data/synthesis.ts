@@ -134,7 +134,11 @@ export const AU_MODEL = {
   },
   /** Classic Turkevich conditions: citrate/Au = 3.88 gives ≈13 nm. */
   turkevichPoint: {
-    ratio: q(3.88, 'mol/mol', `${SRC_TURKEVICH}; default of the Au experiment`, false),
+    ratio: q(
+      3.88,
+      'mol/mol',
+      `default of the Au experiment (teaching protocol: 20 mL of 1 mM HAuCl₄ + 2 mL of 38.8 mM citrate); the ≈13 nm anchor follows ${SRC_TURKEVICH} — Turkevich's own recipe has a higher citrate/Au ratio, to be verified`,
+    ),
     diameter: q(13, 'nm', SRC_TURKEVICH),
   },
   /** σg at the highest anchor ratio (narrow, Turkevich) … */
@@ -200,7 +204,7 @@ export const PRECURSOR_BANDS: Partial<Record<MetalId, PrecursorBand>> = {
     species: { value: 'PtCl₆²⁻', source: SRC_MURRAY_2014, isApproximate: false },
     center: q(262, 'nm', SRC_MURRAY_2014, false),
     fwhm: q(25, 'nm', SRC_SPEC),
-    molarAbsorptivity: q(24500, 'L/(mol·cm)', SRC_MURRAY_2014, false),
+    molarAbsorptivity: q(24500, 'L/(mol·cm)', `${SRC_MURRAY_2014} (pH- and chloride-dependent; used at all conditions here)`),
   },
 };
 
@@ -305,6 +309,7 @@ export type WarningCode =
   | 'ag-fast-addition'
   | 'ag-low-msa'
   | 'au-slow'
+  | 'au-incomplete'
   | 'au-ratio-outside-frens'
   | 'pt-low-citrate'
   | 'nabh4-insufficient'
@@ -317,6 +322,8 @@ export const WARNINGS_AR: Record<WarningCode, string> = {
   'ag-fast-addition': 'ارتفاع مفاجئ في pH يُرسّب المعدن',
   'ag-low-msa': 'كمية حمض المركابتوسكسينيك (MSA) أقل من اللازم لتثبيت الجسيمات، فتتكتّل.',
   'au-slow': 'التفاعل بطيء جداً',
+  'au-incomplete':
+    'لا يكتمل اختزال الذهب خلال الجلسة عند هذه الحرارة، فيبقى جزء من أيونات AuCl₄⁻ دون اختزال؛ الحركية هنا نموذج تجريبي (أرينيوس بطاقة تنشيط تقريبية).',
   'au-ratio-outside-frens':
     'نسبة السترات إلى الذهب خارج نطاق بيانات Frens، فاستُعمل الحجم عند أقرب طرف من النطاق.',
   'pt-low-citrate': 'كمية السترات أقل من اللازم لتثبيت جسيمات البلاتين، فتتكتّل ثم يتكوّن راسب أسود.',

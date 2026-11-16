@@ -13,7 +13,7 @@ const SRC_CHOICE =
 export const SRC_HAISS =
   'Haiss, Thanh, Aveyard & Fernig, Anal. Chem. 79 (2007) 4215–4221, DOI: 10.1021/ac0702084 — verify against the original paper';
 const SRC_BEER =
-  'حدّ الخطية المعتاد لمقاييس الطيف: فوق A ≈ 1.5 يصل أقل من 3% من الضوء إلى الكاشف ويصبح الضوء الشارد مؤثراً';
+  'حدّ الخطية المعتاد لمقاييس الطيف: فوق A ≈ 1.5 يصل نحو 3% فقط من الضوء إلى الكاشف ويصبح الضوء الشارد مؤثراً';
 
 const q = (value: number, unit: string, source: string, isApproximate = true): Quantity => ({
   value,

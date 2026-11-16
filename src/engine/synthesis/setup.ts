@@ -11,7 +11,8 @@ import {
   WARNINGS_AR,
   type WarningCode,
 } from '../../data/synthesis';
-import { auTau, fractionAdded } from './kinetics';
+import { SERIES_LIMITS } from '../../data/compare';
+import { auTau, fractionAdded, reducedFraction } from './kinetics';
 import { agFinalDiameter, auFinalDiameter, auSigmaFinal, ptFinalDiameter } from './sizeLaws';
 import type { ReagentAmount, SimParams, SimulationResult, SimWarning } from './types';
 
@@ -165,6 +166,11 @@ export function makePlan(params: SimParams): Plan {
       if (params.temperatureK < AU_MODEL.slowBelow.value) warnings.push(warn('au-slow'));
       const tau = auTau(params.temperatureK);
       const sigmaFinal = auSigmaFinal(citrateToAu);
+      // Slow kinetics (low temperature) can leave the reduction unfinished at the end of the session.
+      const end = params.durationS;
+      const incomplete =
+        reducedFraction(end, tau, fractionAdded(end, citrate.additionTime)) < SERIES_LIMITS.completion.value;
+      if (incomplete) warnings.push(warn('au-incomplete'));
       return {
         metal: 'Au',
         totalVolumeL,
@@ -178,7 +184,7 @@ export function makePlan(params: SimParams): Plan {
         tauRipen: Infinity,
         broadening0: 0,
         broadeningFinal: 0,
-        baseStatus: 'normal',
+        baseStatus: incomplete ? 'incomplete' : 'normal',
         chemAggregationTarget: 0,
         transientTimeScale: tau / AU_MODEL.tauRef.value,
         ratios: { reducerToMetal: citrateToAu, stabilizerToMetal: citrateToAu },

@@ -291,19 +291,71 @@ export function ScientificChart({
     setHover({ px, py, x, y: invY(py), seriesId: best?.id ?? null, sx: best?.sx ?? x, sy: best?.sy ?? Number.NaN });
   };
 
+  // Touch: one finger reads the curve under it (no zoom box); two fingers pinch-zoom the x axis.
+  const touches = useRef(new Map<number, number>());
+  const pinch = useRef<{ a: number; b: number; va: number; vb: number } | null>(null);
+  const fwd = (v: number) => (logX ? Math.log(v) : v);
+  const back = (u: number) => (logX ? Math.exp(u) : u);
+  const startPinch = () => {
+    const [a, b] = [...touches.current.values()] as [number, number];
+    pinch.current = { a, b, va: fwd(invX(a)), vb: fwd(invX(b)) };
+    setHover(null);
+  };
+  const movePinch = () => {
+    const p = pinch.current;
+    if (!p || touches.current.size < 2) return;
+    const [a, b] = [...touches.current.values()] as [number, number];
+    if (Math.abs(b - a) < 8) return;
+    // The data values first under the two fingers stay under them.
+    const perPx = (p.vb - p.va) / (b - a);
+    let u0 = p.va - (a - plot.left) * perPx;
+    let u1 = u0 + plot.width * perPx;
+    const [f0, f1] = [fwd(xDomain[0]), fwd(xDomain[1])];
+    if (u1 - u0 >= f1 - f0) {
+      setZoom(null);
+      return;
+    }
+    if (u0 < f0) [u0, u1] = [f0, f0 + (u1 - u0)];
+    if (u1 > f1) [u0, u1] = [f1 - (u1 - u0), f1];
+    setZoom({ x: [back(u0), back(u1)], y: null });
+  };
+
   const onPointerDown = (e: ReactPointerEvent<SVGSVGElement>) => {
-    if (!zoomable || e.button !== 0) return;
     const { px, py } = local(e);
+    if (e.pointerType === 'touch') {
+      e.currentTarget.setPointerCapture(e.pointerId);
+      touches.current.set(e.pointerId, px);
+      if (touches.current.size === 2 && zoomable) startPinch();
+      else if (touches.current.size === 1) updateHover(px, py);
+      return;
+    }
+    if (!zoomable || e.button !== 0) return;
     if (!inPlot(px, py)) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     setDrag({ x0: px, y0: py, x1: px, y1: py });
   };
   const onPointerMove = (e: ReactPointerEvent<SVGSVGElement>) => {
     const { px, py } = local(e);
+    if (e.pointerType === 'touch') {
+      if (!touches.current.has(e.pointerId)) return;
+      touches.current.set(e.pointerId, px);
+      if (pinch.current) movePinch();
+      else updateHover(px, py);
+      return;
+    }
     if (drag) setDrag({ ...drag, x1: clampX(px), y1: clampY(py) });
     updateHover(px, py);
   };
-  const onPointerUp = () => {
+  const endTouch = (e: ReactPointerEvent<SVGSVGElement>) => {
+    touches.current.delete(e.pointerId);
+    if (touches.current.size < 2) pinch.current = null;
+  };
+  const onPointerUp = (e: ReactPointerEvent<SVGSVGElement>) => {
+    if (e.pointerType === 'touch') {
+      // The readout stays where the finger lifted.
+      endTouch(e);
+      return;
+    }
     if (!drag) return;
     const w = Math.abs(drag.x1 - drag.x0);
     const h = Math.abs(drag.y1 - drag.y0);
@@ -343,9 +395,12 @@ export function ScientificChart({
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
-          onPointerCancel={() => setDrag(null)}
-          onPointerLeave={() => {
-            if (!drag) setHover(null);
+          onPointerCancel={(e) => {
+            if (e.pointerType === 'touch') endTouch(e);
+            setDrag(null);
+          }}
+          onPointerLeave={(e) => {
+            if (!drag && e.pointerType !== 'touch') setHover(null);
           }}
           onDoubleClick={() => setZoom(null)}
         >

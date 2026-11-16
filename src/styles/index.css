@@ -75,6 +75,36 @@
     display: none;
   }
 
+  /*
+   * Wide tables on a document page: scroll sideways inside their own box
+   * (only horizontally, so no scroll area is nested in another), with the
+   * first column pinned at the start edge.
+   */
+  .nf-hscroll {
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+    scrollbar-color: rgb(255 255 255 / 0.14) transparent;
+  }
+  .nf-table {
+    @apply w-full border-separate border-spacing-0 text-start;
+  }
+  .nf-table th,
+  .nf-table td {
+    @apply border-b border-line px-3 py-2 text-start align-top;
+  }
+  .nf-table thead th {
+    @apply whitespace-nowrap text-xs font-semibold text-ink-muted;
+  }
+  .nf-table tbody td {
+    @apply text-ink;
+  }
+  .nf-table th:first-child,
+  .nf-table td:first-child {
+    @apply sticky start-0 z-[1] bg-bg-raised;
+  }
+
   .nf-num {
     @apply font-mono;
     font-variant-numeric: tabular-nums lining-nums;
@@ -209,4 +239,23 @@
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* Phones: wide data tables scroll sideways (.nf-hscroll around them) with the first column pinned. */
+@media (max-width: 767px) {
+  .nf-pin th:first-child,
+  .nf-pin td:first-child {
+    position: sticky;
+    inset-inline-start: 0;
+    z-index: 1;
+    background: rgb(var(--nf-bg-raised));
+  }
+}
+
+/*
+ * Long running text (the model document, sources): Latin runs may wrap
+ * instead of pushing the line wider than a phone. Equations stay on one line.
+ */
+.nf-wrap-ltr .ltr-isolate:not(:has(.katex)) {
+  white-space: normal;
 }

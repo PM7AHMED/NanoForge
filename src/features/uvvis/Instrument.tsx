@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Ltr } from '../../components/ui';
 import { cx } from '../../lib/cx';
 import { formatNumber } from '../../lib/units';
+import { UVVIS } from '../../data/uvvis';
 
 interface InstrumentProps {
   /** Colour of the sample in the cuvette. */
@@ -31,7 +32,7 @@ export function Instrument({ hex, measureKey, busy, range, className }: Instrume
 
   return (
     <figure className={cx('flex flex-col gap-1', className)}>
-      <svg viewBox="0 0 300 128" className="w-full" role="img" aria-label={`مقياس الطيف وفيه خلية بلون العيّنة ${hex ?? ''}`}>
+      <svg viewBox="0 28 300 98" className="w-full" role="img" aria-label={`مقياس الطيف وفيه خلية بلون العيّنة ${hex ?? ''}`}>
         <defs>
           <linearGradient id="nf-uv-body" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stopColor="#2a3550" />
@@ -100,7 +101,7 @@ export function Instrument({ hex, measureKey, busy, range, className }: Instrume
       <figcaption className="flex items-center justify-between gap-2 text-xs text-ink-muted">
         <span aria-live="polite">{measuring ? 'جارٍ القياس…' : 'تمّ القياس'}</span>
         <span>
-          خلية كوارتز، مسار <Ltr mono>1 cm</Ltr>
+          خلية كوارتز، مسار <Ltr mono>{formatNumber(UVVIS.pathLength.value, 0)} cm</Ltr>
         </span>
       </figcaption>
     </figure>

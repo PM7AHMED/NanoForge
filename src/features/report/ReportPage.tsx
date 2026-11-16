@@ -201,7 +201,7 @@ export function ReportPage() {
       {/* The sheet */}
       <article
         dir="rtl"
-        className="nf-paper mx-auto w-full rounded-[4px] px-4 py-6 text-[15px] leading-relaxed shadow-panel md:w-[210mm] md:px-[12mm] md:py-[14mm] print:w-auto print:rounded-none print:p-0 print:text-[11pt] print:shadow-none"
+        className="nf-paper mx-auto w-full rounded-[4px] px-4 py-6 text-[15px] leading-relaxed shadow-panel md:w-[210mm] md:max-w-full md:px-[12mm] md:py-[14mm] print:w-auto print:rounded-none print:p-0 print:text-[11pt] print:shadow-none"
       >
         <header className="mb-5 flex flex-wrap items-start justify-between gap-4 border-b border-line pb-3">
           <div className="min-w-0">
@@ -291,7 +291,7 @@ export function ReportPage() {
                 series={series}
                 xDomain={[range.min, range.max]}
                 xLabel="الطول الموجي (nm)"
-                yLabel="الامتصاص (a.u.)"
+                yLabel="الامتصاص A"
                 xSymbol="λ"
                 ySymbol="A"
                 xUnit="nm"
@@ -302,7 +302,8 @@ export function ReportPage() {
                 zoomable={false}
                 ariaLabel={`أطياف الامتصاص لـ ${shown.length} عيّنات`}
               />
-              <table className="w-full text-sm">
+              <div className="nf-hscroll print:overflow-visible">
+              <table className="nf-pin w-full text-sm">
                 <thead className="text-xs text-ink-muted">
                   <tr className="border-b border-line">
                     <th className="py-1 pe-3 text-start font-normal">العيّنة</th>
@@ -330,7 +331,7 @@ export function ReportPage() {
                             <Ltr mono>{m.label}</Ltr>
                           </span>
                         </td>
-                        <td className="py-1 pe-3">{a ? <NumUnit value={formatNumber(a.lambdaMax, 1)} /> : 'لا قمة'}</td>
+                        <td className="py-1 pe-3">{a ? <NumUnit value={formatNumber(a.lambdaMax, 0)} /> : 'لا قمة'}</td>
                         <td className="py-1 pe-3">
                           <NumUnit value={a ? formatNumber(a.width.fwhm, 0) + (a.width.method === 'red-hwhm' ? ' (2×HWHM)' : '') : '—'} />
                         </td>
@@ -343,6 +344,7 @@ export function ReportPage() {
                   })}
                 </tbody>
               </table>
+              </div>
               <p className="text-xs text-ink-muted">
                 <BidiText>{`التخفيف الافتراضي للتجربة، خلية 1 cm. FWHM بطريقة الخط القاعدي في الورقة. ${MODEL_LABELS_AR.empirical}.`}</BidiText>
               </p>
@@ -374,7 +376,7 @@ export function ReportPage() {
                       </dd>
                       <dt className="text-ink-muted">المتوسط ± الانحراف المعياري</dt>
                       <dd>
-                        <NumUnit value={`${formatNumber(stats.mean, 2)} ± ${formatNumber(stats.sd, 2)}`} unit="nm" />
+                        <NumUnit value={stats.n > 1 ? `${formatNumber(stats.mean, 1)} ± ${formatNumber(stats.sd, 1)}` : formatNumber(stats.mean, 1)} unit="nm" />
                       </dd>
                       <dt className="text-ink-muted">σg (توزيع لوغاريتمي طبيعي)</dt>
                       <dd>

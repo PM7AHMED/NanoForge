@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { localMaxima } from '../../../engine/mie/peaks';
 import { addNaCl, simulate, stateAt } from '../../../engine/synthesis';
 import type { RunRecord } from '../../../store/runStore';
-import { statusNoteAr } from '../texts';
+import { evolutionCaptionAr, statusNoteAr } from '../texts';
 import {
   absorbanceAt,
   aliquotLabel,
@@ -136,5 +136,20 @@ describe('/uvvis page model', () => {
   it('aliquot labels', () => {
     expect(aliquotLabel(300)).toBe('5 min');
     expect(aliquotLabel(150)).toBe('2:30 min');
+  });
+});
+
+describe('time-evolution caption follows the aliquot status', () => {
+  const a = (t: number, status: 'normal' | 'aggregating' | 'incomplete') => ({ t, label: `${t / 60} min`, status });
+  it('narrowing while the silver anneals', () => {
+    expect(evolutionCaptionAr('Ag', [a(300, 'normal'), a(600, 'normal')])).toContain('تضيق القمة');
+  });
+  it('widening once the colloid aggregates, naming the first aggregated aliquot', () => {
+    const text = evolutionCaptionAr('Ag', [a(300, 'normal'), a(1200, 'aggregating'), a(1500, 'aggregating')]);
+    expect(text).toContain('تتّسع القمة');
+    expect(text).toContain('20 min');
+  });
+  it('incomplete reduction', () => {
+    expect(evolutionCaptionAr('Au', [a(300, 'incomplete')])).toContain('غير مكتمل');
   });
 });

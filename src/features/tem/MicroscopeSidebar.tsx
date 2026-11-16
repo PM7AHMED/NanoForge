@@ -135,7 +135,7 @@ export function MicroscopeSidebar({
               <li key={a.id}>
                 <Choice name={`${baseId}-aliquot`} checked={a.id === aliquotId} onChange={() => onAliquot(a.id)}>
                   <Ltr mono>{a.label}</Ltr>
-                  {a.status && a.status !== 'normal' ? <span className="truncate text-xs text-danger">{STATUS_AR[a.status]}</span> : null}
+                  {a.status && a.status !== 'normal' ? <span className="truncate text-xs text-warn">{STATUS_AR[a.status]}</span> : null}
                 </Choice>
               </li>
             ))}

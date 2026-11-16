@@ -110,8 +110,8 @@ export function HistogramTab({ ds, svgRef }: { ds: number[]; svgRef?: Ref<SVGSVG
       />
       <p className="max-w-[65ch] text-xs leading-relaxed text-ink-muted">
         <BidiText>
-          {`عرض الفئة بقاعدة Freedman–Diaconis: h = 2·IQR·n^(−1/3) = ${formatNumber(h.width, 2)} nm. ` +
-            `المنحنى توزيع لوغاريتمي طبيعي مطابق للقياسات: d̃ = ${formatNumber(fit.median, 2)} nm، σg = ${formatNumber(fit.sigmaG, 2)}.`}
+          {`عرض الفئة بقاعدة Freedman–Diaconis: h = 2·IQR·n^(−1/3) = ${formatNumber(h.width, 1)} nm. ` +
+            `المنحنى توزيع لوغاريتمي طبيعي مطابق للقياسات، وسيطه الهندسي ${formatNumber(fit.median, 1)} nm، σg = ${formatNumber(fit.sigmaG, 2)}.`}
         </BidiText>
       </p>
     </div>
@@ -199,7 +199,7 @@ function UvTab({ metal, temMedian, uv }: { metal: MetalId; temMedian: number | n
       {uv.kind === 'ok' && uv.estimate.compatible ? (
         <p className="max-w-[65ch] text-sm text-ink-muted">
           <BidiText>
-            {`λmax = ${formatNumber(uv.lambdaMax, 1)} nm، والأقطار المتوافقة معها من ${formatNumber(uv.estimate.compatible[0], 0)} إلى ${formatNumber(uv.estimate.compatible[1], 0)} nm.`}
+            {`λmax = ${formatNumber(uv.lambdaMax, 0)} nm، والأقطار المتوافقة معها من ${formatNumber(uv.estimate.compatible[0], 0)} إلى ${formatNumber(uv.estimate.compatible[1], 0)} nm.`}
           </BidiText>
         </p>
       ) : null}
@@ -308,7 +308,7 @@ interface ResultsPanelProps {
   className?: string;
 }
 
-/** `short` is shown where the four full labels do not fit (phones, and the narrow column at 1024–1279 px). */
+/** `short` is shown where the four full labels do not fit (phones, and the narrow start column at 768–1279 px). */
 const TABS: { id: ResultsTab; label: string; short: string }[] = [
   { id: 'hist', label: 'التوزيع', short: 'التوزيع' },
   { id: 'nano', label: 'قراءات نانوية', short: 'قراءات' },
@@ -379,7 +379,7 @@ export function ResultsPanel({
             </Badge>
           </div>
         </div>
-        <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4 lg:grid-cols-2 min-[1600px]:grid-cols-4">
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4 md:grid-cols-2 min-[1600px]:grid-cols-4">
           <Tile label="عدد الجسيمات n">
             <NumUnit value={st ? formatNumber(st.n, 0) : '—'} />
           </Tile>
@@ -391,7 +391,7 @@ export function ResultsPanel({
             )}
           </Tile>
           <Tile label="الوسيط">{st ? <NumUnit value={formatNumber(st.median, 1)} unit="nm" /> : <NumUnit value="—" />}</Tile>
-          <Tile label="تعدّد التشتّت (polydispersity)">
+          <Tile label={<>تعدّد التشتّت (<Ltr mono>CV = σ/d̄</Ltr>)</>}>
             {st && st.n > 1 ? <NumUnit value={formatNumber(st.pdi, 0)} unit="%" /> : <NumUnit value="—" />}
           </Tile>
         </dl>
@@ -423,10 +423,10 @@ export function ResultsPanel({
               tab === t.id ? 'border-accent font-semibold text-ink' : 'border-transparent text-ink-muted hover:text-ink',
             )}
           >
-            <span className="sm:hidden lg:inline xl:hidden">
+            <span className="sm:hidden md:inline xl:hidden">
               <BidiText>{t.short}</BidiText>
             </span>
-            <span className="max-sm:hidden lg:hidden xl:inline">
+            <span className="max-sm:hidden md:hidden xl:inline">
               <BidiText>{t.label}</BidiText>
             </span>
           </button>

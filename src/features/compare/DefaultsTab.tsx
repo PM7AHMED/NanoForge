@@ -59,7 +59,8 @@ export function DefaultsTab({ bar }: { bar: (actions: ReactNode) => ReactNode })
         {error ? <p className="text-sm text-danger">تعذّر تشغيل التجارب.</p> : null}
         {!rows && !error ? <p className="text-sm text-ink-muted">جارٍ تشغيل التجارب الثلاث…</p> : null}
         {rows ? (
-          <table className="w-full max-w-5xl text-sm md:text-base">
+          <div className="nf-hscroll">
+<table className="w-full max-w-5xl text-sm md:text-base nf-pin max-md:min-w-[34rem]">
             <caption className="sr-only">نتائج التجارب الثلاث في نهاية الجلسة</caption>
             <thead className="text-xs text-ink-muted md:text-sm">
               <tr className="border-b border-line">
@@ -127,6 +128,7 @@ export function DefaultsTab({ bar }: { bar: (actions: ReactNode) => ReactNode })
               })}
             </tbody>
           </table>
+</div>
         ) : null}
         <p className="text-xs text-ink-muted">القيم في نهاية الجلسة؛ اللون للعيّنة المخففة في خلية طولها 1 cm.</p>
 

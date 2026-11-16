@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ScientificChart, type ChartSeries } from '../../components/chart';
 import { ApproxBadge, BidiText, Formula, Ltr, NumUnit } from '../../components/ui';
 import type { MetalId } from '../../data/metals';
+import { PRECURSOR_BANDS } from '../../data/synthesis';
 import { HAISS, UVVIS } from '../../data/uvvis';
 import {
   diameterFromPeak,
@@ -13,6 +14,7 @@ import {
 } from '../../engine/analysis';
 import { cx } from '../../lib/cx';
 import { formatNumber, toDisplay } from '../../lib/units';
+import { evolutionCaptionAr, firstAggregated } from './texts';
 import { absorbanceAt, type MeasuredAliquot, type Range } from './uvvisModel';
 
 type Tab = 'size' | 'evolution';
@@ -94,7 +96,7 @@ const MIE_NOTE =
   'يتبع الجدول قمة ثنائي القطب (dipole)، لا قمة رباعي القطب التي تظهر عند أطوال أقصر للجسيمات الكبيرة. توزيع الأحجام لا يدخل فيه، فيزيح القراءة قليلاً.';
 
 const AGGREGATED_NOTE =
-  'لا يُقدَّر الحجم من هذا الطيف: العيّنة متكتّلة، وجدول Mie ومعادلات Haiss تفترض كرات منفردة معلّقة في الماء. التكتّلات تكسر هذا الافتراض وتضيف نطاقاً عريضاً لا علاقة له بحجم الجسيم الواحد. خذ عيّنة قبل إضافة الملح، أو افحص التكتّلات بالمجهر الإلكتروني.';
+  'لا يُقدَّر الحجم من هذا الطيف: العيّنة متكتّلة، وجدول Mie ومعادلات Haiss تفترض كرات منفردة معلّقة في الماء. التكتّلات تكسر هذا الافتراض وتضيف حزمة عريضة لا علاقة لها بحجم الجسيم الواحد. خذ عيّنة قبل إضافة الملح، أو افحص التكتّلات بالمجهر الإلكتروني.';
 
 function SizeTab({ metal, focused, table, range }: { metal: MetalId; focused: MeasuredAliquot | null; table: PeakTable | null; range: Range }) {
   const a = focused?.analysis;
@@ -126,13 +128,13 @@ function SizeTab({ metal, focused, table, range }: { metal: MetalId; focused: Me
         <>
           <EstimateRow
             title={`Haiss 2007، من نسبة الامتصاص: A_spr/A₄₅₀ = ${formatNumber(ratio, 2)}`}
-            formula={String.raw`d = \exp\!\left(3.00\,\dfrac{A_\mathrm{spr}}{A_{450}} - 2.20\right)`}
+            formula={String.raw`d = \exp\!\left(${formatNumber(HAISS.ratio.b1.value, 2, 2)}\,\dfrac{A_\mathrm{spr}}{A_{${formatNumber(HAISS.ratio.referenceWl.value, 0)}}} - ${formatNumber(HAISS.ratio.b2.value, 2, 2)}\right)`}
             estimate={haissFromRatio(a.aMax, a450)}
             validity={`صالحة نحو ${formatNumber(HAISS.ratio.validity.min, 0)}–${formatNumber(HAISS.ratio.validity.max, 0)} nm. المصدر: Haiss et al. 2007 (يجب التحقق من الورقة الأصلية).`}
           />
           <EstimateRow
-            title={`Haiss 2007، من موضع القمة: λ_spr = ${formatNumber(a.lambdaMax, 1)} nm`}
-            formula={String.raw`d = \dfrac{\ln\!\left[(\lambda_\mathrm{spr} - 512)/6.53\right]}{0.0216}`}
+            title={`Haiss 2007، من موضع القمة: λ_spr = ${formatNumber(a.lambdaMax, 0)} nm`}
+            formula={String.raw`d = \dfrac{\ln\!\left[(\lambda_\mathrm{spr} - ${formatNumber(HAISS.peak.lambda0.value, 0)})/${formatNumber(HAISS.peak.l1.value, 2)}\right]}{${formatNumber(HAISS.peak.l2.value, 4)}}`}
             estimate={haissFromPeak(a.lambdaMax)}
             validity={`للجسيمات الأكبر من ${formatNumber(HAISS.peak.validity.min, 0)} nm (حتى ${formatNumber(HAISS.peak.validity.max, 0)} nm). المصدر: Haiss et al. 2007 (يجب التحقق من الورقة الأصلية).`}
           />
@@ -141,6 +143,9 @@ function SizeTab({ metal, focused, table, range }: { metal: MetalId; focused: Me
     </div>
   );
 }
+
+/** Centre of the PtCl₆²⁻ band, nm (src/data/synthesis.ts). */
+const PT_BAND = formatNumber(PRECURSOR_BANDS.Pt?.center.value ?? Number.NaN, 0);
 
 function PtProgress({ progress, runId, aliquotId }: { progress: ChartSeries | null; runId: string | null; aliquotId: string | null }) {
   const temHref = runId && aliquotId ? `/tem?${new URLSearchParams({ run: runId, aliquot: aliquotId }).toString()}` : '/tem';
@@ -155,8 +160,7 @@ function PtProgress({ progress, runId, aliquotId }: { progress: ChartSeries | nu
         </p>
         <p className="text-ink-muted">
           <BidiText>
-            ما يقيسه الطيف هنا هو تقدّم التفاعل: حزمة PtCl₆²⁻ عند 262 nm تنخفض مع استهلاك الأيونات. لمعرفة الحجم
-            افحص العيّنة بالمجهر الإلكتروني.
+            {`ما يقيسه الطيف هنا هو تقدّم التفاعل: حزمة PtCl₆²⁻ عند ${PT_BAND} nm تنخفض مع استهلاك الأيونات. لمعرفة الحجم افحص العيّنة بالمجهر الإلكتروني.`}
           </BidiText>
         </p>
         <Link
@@ -173,12 +177,12 @@ function PtProgress({ progress, runId, aliquotId }: { progress: ChartSeries | nu
           series={[progress]}
           xDomain={[0, Math.max(1, ...Array.from(progress.x))]}
           xLabel="الزمن (min)"
-          yLabel="A عند 262 nm"
+          yLabel={`A عند ${PT_BAND} nm`}
           xSymbol="t"
-          ySymbol="A₂₆₂"
+          ySymbol={`A(${PT_BAND})`}
           xUnit="min"
           yDecimals={3}
-          ariaLabel="امتصاص حزمة PtCl₆²⁻ عند 262 nm مع الزمن"
+          ariaLabel={`امتصاص حزمة PtCl₆²⁻ عند ${PT_BAND} nm مع الزمن`}
           zoomable={false}
         />
       ) : null}
@@ -331,12 +335,8 @@ export function DetailsPanel({ metal, focused, all, ptProgress, table, range, ru
                 zoomable={false}
               />
             </div>
-            <p className="max-w-[65ch] text-xs leading-relaxed text-ink-muted">
-              <BidiText>
-                {(metal === 'Ag'
-                  ? 'تضيق القمة أثناء النضج: توزيع الأحجام والأشكال يصير أكثر تجانساً، كما في الشكل 1 من الورقة.'
-                  : 'يستقرّ موضع القمة وعرضها بعد اكتمال الاختزال.') + (anyHwhm ? ' بعض القيم مقدَّرة بـ 2×HWHM.' : '')}
-              </BidiText>
+            <p className={cx('max-w-[65ch] text-xs leading-relaxed', firstAggregated(all) ? 'text-warn' : 'text-ink-muted')}>
+              <BidiText>{evolutionCaptionAr(metal, all) + (anyHwhm ? ' بعض القيم مقدَّرة بـ 2×HWHM.' : '')}</BidiText>
             </p>
           </div>
         )}

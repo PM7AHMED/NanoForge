@@ -1,5 +1,5 @@
 import { useId, useState, type ReactNode } from 'react';
-import { ApproxBadge, BidiText, Ltr, ParamSlider } from '../../components/ui';
+import { BidiText, Ltr, ParamSlider } from '../../components/ui';
 import { UVVIS } from '../../data/uvvis';
 import { cx } from '../../lib/cx';
 import { formatNumber, fromDisplay, toDisplay } from '../../lib/units';
@@ -205,11 +205,10 @@ export function MeasureSidebar({
               <Ltr mono className="text-base text-ink">
                 ×{formatNumber(df, 1)}
               </Ltr>
-              <ApproxBadge compact />
             </span>
           </p>
           <p className="text-xs leading-relaxed text-ink-muted">
-            القطرة نحو <Ltr mono>0.05 mL</Ltr>. المعامل = (حجم العيّنة + الماء) ÷ حجم العيّنة.
+            القطرة نحو <Ltr mono>{formatNumber(toDisplay(UVVIS.dropVolume.value, 'mL'), 2)} mL</Ltr>. المعامل = (حجم العيّنة + الماء) ÷ حجم العيّنة.
           </p>
           <p className="flex items-center justify-between gap-2 text-sm">
             <span className="text-ink-muted">طول المسار</span>
@@ -227,7 +226,7 @@ export function MeasureSidebar({
             <span className="flex flex-col gap-0.5">
               <span className="text-ink">ضجيج واقعي</span>
               <span className="text-xs leading-relaxed text-ink-muted">
-                ضجيج غاوسي <Ltr mono>σ = 0.002 A</Ltr> وانحراف صغير في الخط القاعدي، ثابت لكل عيّنة.
+                ضجيج غاوسي <Ltr mono>σ = {formatNumber(UVVIS.noise.sigma.value, 3)} A</Ltr> وانحراف صغير في الخط القاعدي، ثابت لكل عيّنة.
               </span>
             </span>
           </label>

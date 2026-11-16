@@ -122,7 +122,7 @@ export function ImagePanel({
             </span>
           ) : null}
           {status ? (
-            <span className={cx('ms-2 text-sm font-normal', tone === 'danger' ? 'text-danger' : tone === 'warn' ? 'text-warn' : 'text-ink-muted')}>
+            <span className={cx('ms-2 text-sm font-normal', tone ? 'text-warn' : 'text-ink-muted')}>
               · {STATUS_AR[status]}
             </span>
           ) : null}

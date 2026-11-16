@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { downloadBlob, exportSvgAsPng, RAMP_HUES, timeRamp, type ChartSeries } from '../../components/chart';
 import { ExportMenu, Ltr, Select } from '../../components/ui';
 import { EXPERIMENTS } from '../../data/experiments';
+import { PRECURSOR_BANDS } from '../../data/synthesis';
 import { cx } from '../../lib/cx';
 import { useLabStore } from '../../store/labStore';
 import { useRunStore } from '../../store/runStore';
@@ -33,8 +34,8 @@ const MOBILE_VIEWS: { id: MobileView; label: string }[] = [
   { id: 'details', label: 'التحليل' },
 ];
 
-/** Wavelength of the PtCl₆²⁻ band followed on /uvvis, nm (PRECURSOR_BANDS.Pt.center). */
-const PT_BAND_NM = 262;
+/** Wavelength of the PtCl₆²⁻ band followed on /uvvis, nm. */
+const PT_BAND_NM = PRECURSOR_BANDS.Pt?.center.value ?? Number.NaN;
 
 export function UvVisPage() {
   const [searchParams, setSearchParams] = useSearchParams();

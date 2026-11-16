@@ -49,7 +49,8 @@ export function haissFromRatio(aSpr: number, a450: number): SizeEstimate {
 export function haissFromPeak(lambdaSpr: number): SizeEstimate {
   const { lambda0, l1, l2, validity } = HAISS.peak;
   const x = (lambdaSpr - lambda0.value) / l1.value;
-  const d = x > 0 ? Math.log(x) / l2.value : null;
+  // x ≤ 1 (λ_spr within L₁ of λ₀) would give d ≤ 0: outside the formula.
+  const d = x > 1 ? Math.log(x) / l2.value : null;
   return estimate(d, validity.min, validity.max);
 }
 

@@ -127,7 +127,8 @@ export function QuantitiesTab({ experiment, design, stoich, onStockVolumeChange,
 
   return (
     <div className="flex flex-col gap-6">
-      <table className="w-full border-collapse text-sm">
+      <div className="nf-hscroll">
+<table className="w-full border-collapse text-sm nf-pin max-md:min-w-[34rem]">
         <thead>
           <tr className="border-b border-line">
             <th className={th}>المادة</th>
@@ -204,6 +205,7 @@ export function QuantitiesTab({ experiment, design, stoich, onStockVolumeChange,
           })}
         </tbody>
       </table>
+</div>
 
       <dl className="grid grid-cols-2 gap-x-6 gap-y-4 border-t border-line px-3 pt-4 sm:grid-cols-3 lg:grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))]">
         {tiles.map((t) => (

@@ -142,6 +142,17 @@ export function TemPage() {
     if (tab === 'd111') setTab('hist');
   };
 
+  // Run the automatic analysis once when a sample opens, so the results are never empty.
+  // Measuring by hand stays available, and the button re-runs it at the current magnification.
+  const autoRanFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (!specimen || !view || specimen.particles.length === 0 || autoRanFor.current === aliquotKey) return;
+    autoRanFor.current = aliquotKey;
+    setAuto({ m: autoMeasure(specimen, view), level: view.level });
+    // Once per aliquot: a change of magnification does not re-run it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [specimen, aliquotKey]);
+
   const shownKind: DataKind = kind === 'auto' ? (auto ? 'auto' : 'manual') : manual.length > 0 ? 'manual' : 'auto';
   const diameters = useMemo(
     () => (shownKind === 'auto' ? (auto?.m.diameters ?? []) : manual.map((r) => r.length)),
@@ -200,7 +211,13 @@ export function TemPage() {
         </div>
       </header>
 
+      {/*
+        Below 1280 px the sidebar and the results share the start column, so the micrograph keeps the
+        whole main area (it stays large at every width from 768 px). From 1280 px the column wrapper
+        dissolves (display: contents) and the three zones sit side by side: sidebar | image | results.
+      */}
       <div className="flex min-h-0 flex-1 gap-4">
+        <div className="contents md:flex md:min-h-0 md:w-[300px] md:shrink-0 md:flex-col md:gap-3 xl:contents">
         <MicroscopeSidebar
           aliquots={source.aliquots.map((a) => ({
             id: a.id,
@@ -222,25 +239,10 @@ export function TemPage() {
           onUndo={() => setManual(manual.slice(0, -1))}
           onClear={() => setManual([])}
           className={cx(
-            'w-full md:max-h-full md:w-[300px] md:shrink-0 md:self-start xl:w-[340px]',
+            'w-full md:min-h-0 md:shrink xl:max-h-full xl:w-[340px] xl:shrink-0 xl:self-start',
             mobile === 'microscope' ? 'flex' : 'max-md:hidden',
           )}
         />
-
-        <div className={cx('min-h-0 min-w-0 flex-1 flex-col gap-3 lg:flex-row lg:gap-4', mobile === 'microscope' ? 'hidden md:flex' : 'flex')}>
-          <ImagePanel
-            image={image}
-            pending={pending || (!specimen && aliquot !== null)}
-            error={error}
-            empty={empty}
-            status={state?.status ?? null}
-            aliquotLabel={aliquot ? aliquotLabel(aliquot.t) : null}
-            ruler={ruler}
-            manual={manual}
-            onRuler={onRuler}
-            canvasRef={canvasRef}
-            className={cx('flex-1 xl:flex-[1.2]', mobile === 'image' ? '' : 'max-md:hidden')}
-          />
           <ResultsPanel
             metal={metal}
             diameters={diameters}
@@ -258,9 +260,25 @@ export function TemPage() {
             tab={tab}
             onTab={setTab}
             histSvgRef={histSvgRef}
-            className={cx('md:h-[320px] md:shrink-0 lg:h-auto lg:w-[340px] xl:w-auto xl:min-w-[360px] xl:flex-1', mobile === 'results' ? 'max-md:flex-1' : 'max-md:hidden')}
+            className={cx(
+              'md:min-h-[300px] md:flex-[1.4] xl:order-3 xl:min-w-[360px] xl:flex-1',
+              mobile === 'results' ? 'max-md:min-w-0 max-md:flex-1' : 'max-md:hidden',
+            )}
           />
         </div>
+        <ImagePanel
+          image={image}
+          pending={pending || (!specimen && aliquot !== null)}
+          error={error}
+          empty={empty}
+          status={state?.status ?? null}
+          aliquotLabel={aliquot ? aliquotLabel(aliquot.t) : null}
+          ruler={ruler}
+          manual={manual}
+          onRuler={onRuler}
+          canvasRef={canvasRef}
+          className={cx('flex-1 xl:order-2 xl:flex-[1.2]', mobile === 'image' ? '' : 'max-md:hidden')}
+        />
       </div>
 
       {/* Phone: one zone at a time */}

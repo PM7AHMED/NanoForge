@@ -80,7 +80,7 @@ function BackgroundLight() {
  * softboxes (reflections and refraction in the glass), plus a warm key light
  * with soft shadows, a weak cool fill and very little ambient.
  */
-function Lighting() {
+function Lighting({ phone }: { phone: boolean }) {
   return (
     <>
       <ambientLight intensity={0.1} />
@@ -89,7 +89,8 @@ function Lighting() {
         position={[38, 62, 44]}
         intensity={2.6}
         castShadow
-        shadow-mapSize={[2048, 2048]}
+        // Phones: a smaller, harder shadow map (cheaper to render).
+        shadow-mapSize={phone ? [1024, 1024] : [2048, 2048]}
         shadow-camera-left={-48}
         shadow-camera-right={48}
         shadow-camera-top={48}
@@ -98,7 +99,7 @@ function Lighting() {
         shadow-camera-far={220}
         shadow-bias={-0.0004}
         shadow-normalBias={0.04}
-        shadow-radius={8}
+        shadow-radius={phone ? 2 : 8}
       />
       <directionalLight color={SCENE_COLORS.fill} position={[-45, 22, 18]} intensity={0.3} />
       <BackgroundLight />
@@ -203,6 +204,8 @@ export interface ReactorSceneProps {
   camera: CameraCommand | null;
   /** Part of the canvas not covered by the floating panels or the timeline, CSS px. */
   safe: SafeArea | null;
+  /** Phone layout (< 768 px): dpr 1, the low tier only, simpler shadows and no steam particles. */
+  phone?: boolean;
   /** WebGL context lost: the page switches to the 2D view. */
   onContextLost: () => void;
 }
@@ -225,6 +228,7 @@ function Scene({
   running,
   camera,
   safe,
+  phone = false,
 }: Omit<ReactorSceneProps, 'onContextLost'>) {
   const [fx, fz] = FLASK_XZ;
   const height = flaskTop(setup.flask);
@@ -298,7 +302,7 @@ function Scene({
             {laser ? <Laser shape={shape} liquidH={liquidH} frames={frames} baseY={innerBase} /> : null}
           </Flask>
         </HoverTool>
-        {boilingNow && running ? (
+        {boilingNow && running && !phone ? (
           <group position={[0, height, 0]}>
             <Steam mouthRadius={shape.neckRadius * M_TO_SCENE} />
           </group>
@@ -329,11 +333,14 @@ function Scene({
 
 /** The reactor's WebGL canvas. Default export so the page can load three.js lazily. */
 export default function ReactorCanvas({ onContextLost, ...props }: ReactorSceneProps) {
-  const [tier, setTier] = useState<Tier>('high');
+  const phone = props.phone ?? false;
+  const [measuredTier, setTier] = useState<Tier>('high');
+  // Phones always use the low tier (no ambient occlusion or bloom).
+  const tier: Tier = phone ? 'low' : measuredTier;
   return (
     <Canvas
       className="!absolute inset-0"
-      dpr={[1, 1.5]}
+      dpr={phone ? 1 : [1, 1.5]}
       performance={{ min: 0.6 }}
       frameloop={props.running ? 'always' : 'demand'}
       // Tone mapping happens in the post-processing chain (AgX), so the renderer stays linear.
@@ -358,9 +365,9 @@ export default function ReactorCanvas({ onContextLost, ...props }: ReactorSceneP
           onIncline={() => setTier('high')}
           onFallback={() => setTier('low')}
         />
-        <AdaptiveDpr />
+        {phone ? null : <AdaptiveDpr />}
         {/* Outside the Suspense below: the environment's cube camera must not be re-run when fonts resolve. */}
-        <Lighting />
+        <Lighting phone={phone} />
         <Suspense fallback={null}>
           <Scene {...props} />
         </Suspense>

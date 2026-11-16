@@ -13,8 +13,8 @@ const HWHM_NOTE =
 const STATUS_TONE: Record<SynthesisStatus, 'ok' | 'approx' | 'danger'> = {
   normal: 'ok',
   incomplete: 'approx',
-  aggregating: 'danger',
-  precipitated: 'danger',
+  aggregating: 'approx',
+  precipitated: 'approx',
 };
 
 /** Erlenmeyer flask filled with the colloid's colour. */

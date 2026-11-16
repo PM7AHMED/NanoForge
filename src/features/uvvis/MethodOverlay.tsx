@@ -100,7 +100,7 @@ export function MethodOverlay({ s, w, step }: { s: ChartScales; w: PeakWidthStep
             strokeWidth={1.6}
           />
           <text x={(blueX + s.x(w.red.wl)) / 2} y={yArrow + 32} textAnchor="middle" fontSize={12} className="nf-num fill-ink">
-            {`${w.method === 'red-hwhm' ? '2×HWHM' : 'FWHM'} = ${formatNumber(w.fwhm, 1)} nm`}
+            {`${w.method === 'red-hwhm' ? '2×HWHM' : 'FWHM'} = ${formatNumber(w.fwhm, 0)} nm`}
           </text>
           <Tag x={s.x(w.red.wl) + 16} y={yArrow + 36} n={4} />
         </g>

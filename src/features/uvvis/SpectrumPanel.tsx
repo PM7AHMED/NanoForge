@@ -12,11 +12,11 @@ import type { MeasuredAliquot, Range } from './uvvisModel';
 export const HWHM_NOTE =
   'لا ينخفض الامتصاص إلى نصف الارتفاع في الجانب الأزرق، لأن امتصاص الانتقالات بين النطاقات يرتفع نحو الأشعة فوق البنفسجية. لذا قُدِّر العرض الكامل بضعف نصف العرض من الجانب الأحمر (2×HWHM)، على افتراض قمة متناظرة.';
 
-const NO_PEAK = 'لا توجد قمة بلازمونية في المدى المرئي';
+const NO_PEAK = 'لا توجد قمة رنين بلازمون سطحي موضعي (LSPR) في المدى المرئي';
 
 const BEER_TITLE = 'العينة مركّزة — خفّفها';
 const BEER_WHY =
-  'تجاوز الامتصاص 1.5، أي يصل إلى الكاشف أقل من 3% من الضوء. عندها يطغى الضوء الشارد والضجيج، ولا يبقى الامتصاص متناسباً مع التركيز كما يفترض قانون بير–لامبرت (Beer–Lambert، A = εcl)، فتتشوّه القمة في الجهاز الحقيقي (المحاكاة تفترض الخطية فلا تُظهر هذا التشوّه). لهذا تخفّف الورقة 5 قطرات من المحلول في 20 mL ماء قبل القياس: يبقى الامتصاص في المدى الخطي. زد ماء التخفيف أو قلّل القطرات.';
+  'تجاوز الامتصاص 1.5، أي يصل إلى الكاشف نحو 3% فقط من الضوء. عندها يطغى الضوء الشارد والضجيج، ولا يبقى الامتصاص متناسباً مع التركيز كما يفترض قانون بير–لامبرت (Beer–Lambert، A = εcl)، فتتشوّه القمة في الجهاز الحقيقي (المحاكاة تفترض الخطية فلا تُظهر هذا التشوّه). لهذا تخفّف الورقة 5 قطرات من المحلول في 20 mL ماء قبل القياس: يبقى الامتصاص في المدى الخطي. زد ماء التخفيف أو قلّل القطرات.';
 
 function Tile({ label, children }: { label: ReactNode; children: ReactNode }) {
   return (
@@ -127,7 +127,7 @@ export function SpectrumPanel({ range, series, focused, statusNote, onFocus, aMa
         <dl className="grid min-w-0 flex-1 grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-5">
           <Tile label="الحالة">
             {status ? (
-              <span className={cx('text-base', tone === 'danger' ? 'text-danger' : tone === 'warn' ? 'text-warn' : 'text-ink')}>
+              <span className={cx('text-base', tone ? 'text-warn' : 'text-ink')}>
                 {STATUS_AR[status]}
               </span>
             ) : (
@@ -135,12 +135,12 @@ export function SpectrumPanel({ range, series, focused, statusNote, onFocus, aMa
             )}
           </Tile>
           <Tile label="λmax">
-            {peak ? <NumUnit value={formatNumber(peak.lambdaMax, 1)} unit="nm" /> : <span className="text-base text-ink-muted">لا قمة</span>}
+            {peak ? <NumUnit value={formatNumber(peak.lambdaMax, 0)} unit="nm" /> : <span className="text-base text-ink-muted">لا قمة</span>}
           </Tile>
           <Tile label="FWHM">
             {peak ? (
               <span className="inline-flex items-baseline gap-2">
-                <NumUnit value={formatNumber(peak.width.fwhm, 1)} unit="nm" />
+                <NumUnit value={formatNumber(peak.width.fwhm, 0)} unit="nm" />
                 {peak.width.method === 'red-hwhm' ? (
                   <Tooltip content={HWHM_NOTE}>
                     <span className="nf-num rounded bg-glass-strong px-1.5 text-xs text-ink-muted">2×HWHM</span>
@@ -172,7 +172,7 @@ export function SpectrumPanel({ range, series, focused, statusNote, onFocus, aMa
       </div>
 
       {statusNote ? (
-        <p className={cx('max-w-[65ch] text-sm', tone === 'danger' ? 'text-danger' : 'text-warn')}>
+        <p className="max-w-[65ch] text-sm text-warn">
           <BidiText>{statusNote}</BidiText>
         </p>
       ) : null}
@@ -184,7 +184,7 @@ export function SpectrumPanel({ range, series, focused, statusNote, onFocus, aMa
         series={series}
         xDomain={[range.min, range.max]}
         xLabel="الطول الموجي (nm)"
-        yLabel="الامتصاص (a.u.)"
+        yLabel="الامتصاص A"
         xSymbol="λ"
         ySymbol="A"
         xUnit="nm"

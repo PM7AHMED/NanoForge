@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Button } from '../../components/ui';
 import { EXPERIMENTS } from '../../data/experiments';
 import { cx } from '../../lib/cx';
+import { useMediaQuery } from '../../lib/useMediaQuery';
 import { toDisplay } from '../../lib/units';
 import { designToSimParams } from '../../store/design';
 import { useLabStore } from '../../store/labStore';
@@ -46,6 +47,9 @@ export function ReactorPage() {
   const setup = useMemo(() => reactorSetup(params), [params]);
 
   const [support, setSupport] = useState<RenderSupport>(() => detectRenderSupport());
+  const phone = useMediaQuery('(max-width: 767px)');
+  // The student may switch a capable device to the 2D drawing (and back); a forced 2D view stays 2D.
+  const [prefer2d, setPrefer2d] = useState(false);
   const [camera, setCamera] = useState<CameraCommand | null>(null);
   const [view, setView] = useState<MobileView>('scene');
   const [laser, setLaser] = useState(false);
@@ -91,7 +95,7 @@ export function ReactorPage() {
     stage.querySelectorAll('[data-reactor-panel], [data-reactor-timeline]').forEach((el) => ro.observe(el));
     update();
     return () => ro.disconnect();
-  }, [view, support.mode]);
+  }, [view, support.mode, prefer2d]);
 
   const openReport = () => {
     useSimClock.getState().pause();
@@ -100,7 +104,8 @@ export function ReactorPage() {
 
   const goTo = (v: CameraView) => setCamera((c) => ({ view: v, nonce: (c?.nonce ?? 0) + 1 }));
 
-  const is3d = support.mode === '3d';
+  const can3d = support.mode === '3d';
+  const is3d = can3d && !prefer2d;
   return (
     <div data-metal={experiment.metal} className="flex min-h-0 flex-1 flex-col gap-3">
       <header className="flex shrink-0 flex-wrap items-center gap-x-5 gap-y-2">
@@ -114,6 +119,11 @@ export function ReactorPage() {
           }}
         />
         <div className="ms-auto flex items-center gap-2">
+          {can3d ? (
+            <Button size="sm" variant="ghost" className="md:hidden" aria-pressed={prefer2d} onClick={() => setPrefer2d((v) => !v)}>
+              {prefer2d ? 'عرض ثلاثي الأبعاد' : 'عرض ثنائي الأبعاد'}
+            </Button>
+          ) : null}
           {is3d ? (
             <>
               <Button size="sm" variant="ghost" onClick={() => goTo('overview')}>
@@ -147,6 +157,7 @@ export function ReactorPage() {
               running={running}
               camera={camera}
               safe={safe}
+              phone={phone}
               onContextLost={() =>
                 setSupport({ mode: '2d', reasonAr: 'توقّف الرسم ثلاثي الأبعاد، فيُعرض المفاعل رسماً ثنائي الأبعاد.' })
               }
@@ -163,7 +174,7 @@ export function ReactorPage() {
             onSelectVial={setSelected}
             vialMenu={menu}
             laser={laser}
-            reasonAr={support.reasonAr}
+            reasonAr={prefer2d && can3d ? 'اخترت العرض ثنائي الأبعاد.' : support.reasonAr}
           />
         )}
 

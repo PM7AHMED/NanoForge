@@ -3,14 +3,11 @@ import { AG_MODEL, AU_MODEL, WARNINGS_AR, type WarningCode } from '../../data/sy
 import type { Stoichiometry } from '../../engine/analysis';
 import type { OutcomePreview, SynthesisStatus } from '../../engine/synthesis';
 import { formatNumber, toDisplay } from '../../lib/units';
+import { STATUS_AR } from '../uvvis/texts';
 import { fmtMin, fmtMl } from './format';
 
-export const STATUS_AR: Record<SynthesisStatus, string> = {
-  normal: 'طبيعي',
-  incomplete: 'اختزال غير مكتمل',
-  aggregating: 'تكتّل',
-  precipitated: 'ترسّب المعدن',
-};
+/** One set of status names for every page (src/features/uvvis/texts.ts). */
+export { STATUS_AR };
 
 type Category = Exclude<SynthesisStatus, 'normal'> | 'calibration';
 
@@ -21,6 +18,7 @@ const CATEGORY: Record<WarningCode, Category> = {
   'nacl-aggregation': 'aggregating',
   'nabh4-insufficient': 'incomplete',
   'au-slow': 'calibration',
+  'au-incomplete': 'incomplete',
   'au-ratio-outside-frens': 'calibration',
   'ag-size-at-limit': 'calibration',
   'pt-size-at-limit': 'calibration',
@@ -66,7 +64,8 @@ export function designBanners(stoich: Stoichiometry, preview: OutcomePreview | n
     const category = CATEGORY[w.code];
     banners.push({
       key: w.code,
-      tone: category === 'precipitated' || category === 'aggregating' ? 'danger' : 'warning',
+      // Scientific states are amber; red is kept for application errors.
+      tone: 'warning',
       title: TITLE[category],
       message: explain(w.code),
     });
@@ -76,7 +75,7 @@ export function designBanners(stoich: Stoichiometry, preview: OutcomePreview | n
   if (status && status !== 'normal' && !banners.some((b) => b.title === TITLE[status])) {
     banners.push({
       key: `status-${status}`,
-      tone: status === 'incomplete' ? 'warning' : 'danger',
+      tone: 'warning',
       title: TITLE[status],
       message: `حالة المحلول في نهاية الجلسة: ${STATUS_AR[status]}.`,
     });

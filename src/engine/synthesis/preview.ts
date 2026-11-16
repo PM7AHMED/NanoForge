@@ -59,6 +59,8 @@ function sampleAt(sim: SimulationResult, t: number): OutcomeSample {
     rangeMin: range.min,
     rangeMax: range.max,
     peakSearchMin: PREVIEW.peakSearchMin.value,
+    // A peak must stand clear of the instrument noise: an almost empty (precipitated) spectrum has none.
+    minProminence: UVVIS.noise.minProminenceSigmas.value * UVVIS.noise.sigma.value,
   });
   return {
     t,

@@ -130,6 +130,8 @@ export function summarizeRun(params: SimParams): RunSummary {
     rangeMin: range.min,
     rangeMax: range.max,
     peakSearchMin: PREVIEW.peakSearchMin.value,
+    // A peak must stand clear of the instrument noise: an almost empty (precipitated) spectrum has none.
+    minProminence: UVVIS.noise.minProminenceSigmas.value * UVVIS.noise.sigma.value,
   });
   const seen = new Set<WarningCode>();
   const outOfRange: RangeNote[] = [];

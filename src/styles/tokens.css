@@ -14,7 +14,7 @@
   /* Text */
   --nf-ink: 232 238 247; /* #E8EEF7 */
   --nf-ink-muted: 159 173 194; /* #9FADC2 */
-  --nf-ink-faint: 107 122 146; /* #6B7A92 */
+  --nf-ink-faint: 128 144 168; /* #8090A8: ≥ 5.2:1 on every surface (WCAG AA for small text) */
 
   /* Metal accents */
   --nf-ag: 201 214 227; /* #C9D6E3 */

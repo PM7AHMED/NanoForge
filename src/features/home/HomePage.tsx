@@ -114,10 +114,67 @@ function StageStrip() {
   );
 }
 
+/** Hero visual: one glowing vial per experiment, in the colloid colours of the cards below. Decorative. */
+function HeroVials() {
+  const vials = EXPERIMENT_IDS.map((id, i) => ({
+    id,
+    symbol: METALS[EXPERIMENTS[id].metal].symbol,
+    color: TEMP_SWATCH[id],
+    x: 70 + i * 110,
+    // The middle vial stands a little taller.
+    top: i === 1 ? 46 : 78,
+  }));
+  return (
+    <svg viewBox="0 0 360 330" aria-hidden="true" className="h-auto w-full max-w-[420px]">
+      <defs>
+        <filter id="nf-hero-glow" x="-80%" y="-80%" width="260%" height="260%">
+          <feGaussianBlur stdDeviation="22" />
+        </filter>
+        <linearGradient id="nf-hero-glass" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stopColor="#ffffff" stopOpacity="0.16" />
+          <stop offset="0.35" stopColor="#ffffff" stopOpacity="0.03" />
+          <stop offset="1" stopColor="#ffffff" stopOpacity="0.1" />
+        </linearGradient>
+        <linearGradient id="nf-hero-shade" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stopColor="#000" stopOpacity="0.25" />
+          <stop offset="0.45" stopColor="#000" stopOpacity="0" />
+          <stop offset="1" stopColor="#000" stopOpacity="0.35" />
+        </linearGradient>
+      </defs>
+      {/* Bench line */}
+      <ellipse cx="180" cy="292" rx="165" ry="10" fill="#000" opacity="0.35" />
+      {vials.map((v) => {
+        const w = 56;
+        const left = v.x - w / 2;
+        const bottom = 280;
+        const liquidTop = v.top + 64;
+        const body = `M${left} ${v.top + 18} V${bottom - w / 2} a${w / 2} ${w / 2} 0 0 0 ${w} 0 V${v.top + 18}`;
+        const liquid = `M${left + 3} ${liquidTop} V${bottom - w / 2} a${w / 2 - 3} ${w / 2 - 3} 0 0 0 ${w - 6} 0 V${liquidTop} Z`;
+        return (
+          <g key={v.id}>
+            <ellipse cx={v.x} cy={(liquidTop + bottom) / 2} rx="46" ry="86" fill={v.color} opacity="0.55" filter="url(#nf-hero-glow)" />
+            <path d={liquid} fill={v.color} />
+            <path d={liquid} fill="url(#nf-hero-shade)" />
+            <ellipse cx={v.x} cy={liquidTop} rx={w / 2 - 3} ry="5" fill={v.color} />
+            <ellipse cx={v.x} cy={liquidTop} rx={w / 2 - 3} ry="5" fill="#fff" opacity="0.18" />
+            <path d={`${body}`} fill="url(#nf-hero-glass)" stroke="rgb(232 238 247 / 0.45)" strokeWidth="1.6" />
+            <rect x={left + 9} y={v.top + 30} width="5" height={bottom - v.top - 70} rx="2.5" fill="#fff" opacity="0.22" />
+            <rect x={left - 4} y={v.top} width={w + 8} height="20" rx="5" fill="#2a3550" stroke="rgb(255 255 255 / 0.15)" />
+            <text x={v.x} y="318" textAnchor="middle" fontSize="15" fill="rgb(159 173 194)" className="nf-num" direction="ltr">
+              {v.symbol}
+            </text>
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
 export function HomePage() {
   return (
     <div className="flex flex-col gap-12 sm:gap-16">
-      <section className="flex flex-col gap-5">
+      <section className="grid items-center gap-8 md:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
+      <div className="flex flex-col gap-5">
         <p className="text-sm text-ink-muted">مقرر تقنية النانو · قسم هندسة المواد</p>
         <h1 className="flex flex-col gap-2">
           <Ltr className="self-start text-5xl font-bold tracking-tight sm:text-6xl">NanoForge</Ltr>
@@ -132,6 +189,10 @@ export function HomePage() {
           </BidiText>
         </p>
         <StageStrip />
+      </div>
+      <div className="hidden justify-center md:flex">
+        <HeroVials />
+      </div>
       </section>
 
       <section aria-labelledby="experiments-heading" className="flex flex-col gap-5">

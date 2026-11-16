@@ -1,21 +1,15 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Badge, BidiText, Ltr, NumUnit, StatReadout } from '../../components/ui';
-import { MODEL_LABELS_AR } from '../../data/synthesis';
-import type { SynthesisStatus } from '../../engine/synthesis';
+import { MODEL_LABELS_AR, TYNDALL } from '../../data/synthesis';
 import { formatNumber, formatSci, toDisplay } from '../../lib/units';
 import type { ObservationEntry } from '../../store/runStore';
 import { useSimClock } from '../../store/simClock';
+import { STATUS_AR } from '../uvvis/texts';
 import { FloatingPanel } from './FloatingPanel';
 import { logLine } from './observations';
 import type { ReactorSetup } from './reactorSetup';
 import { beamVisibility, fmtClock, frameAt, SPARK, temperatureAt, type LiveFrame } from './runModel';
 
-const STATUS_AR: Record<SynthesisStatus, string> = {
-  normal: 'غروي مستقر',
-  incomplete: 'اختزال غير مكتمل',
-  aggregating: 'تكتّل الجسيمات',
-  precipitated: 'ترسّب المعدن',
-};
 
 const CLEAR = '#eef3f6';
 
@@ -108,7 +102,16 @@ export function ReadingsPanel({ setup, frames, computing, started, log, laser, c
   const vis = sc ? beamVisibility(sc.mu) : 0;
 
   return (
-    <FloatingPanel title="القراءات الحية" className={className}>
+    <FloatingPanel
+      title="القراءات الحية"
+      className={className}
+      aside={
+        <Badge tone="approx">
+          <span aria-hidden="true">≈</span>
+          {MODEL_LABELS_AR.empirical}
+        </Badge>
+      }
+    >
       <div className="flex flex-col gap-4">
         <div className="flex items-center gap-3">
           <span
@@ -138,13 +141,13 @@ export function ReadingsPanel({ setup, frames, computing, started, log, laser, c
               تأثير تندال <Ltr>(Tyndall effect)</Ltr>
             </h3>
             <p className="text-xs leading-relaxed text-ink-muted">
-              تشتّت الجسيمات ضوء الليزر (<Ltr>532 nm</Ltr>) فيظهر مساره في السائل، وشدّته تتناسب مع <Ltr>N·C_sca</Ltr>.
+              تشتّت الجسيمات ضوء الليزر (<Ltr>{formatNumber(TYNDALL.laserWavelength.value, 0)} nm</Ltr>) فيظهر مساره في السائل، وشدّته تتناسب مع معامل التشتّت <Ltr>μ_sca = N·C_sca</Ltr> (ويُضاف إليه تشتّت التكتّلات).
               الجسيمات الصغيرة جداً تعطي أثراً خافتاً، والكبيرة أو المتكتّلة أثراً واضحاً.
             </p>
             {sc ? (
               <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
                 <dt className="text-ink-muted">
-                  <Ltr>N·C_sca(532)</Ltr>
+                  معامل التشتّت <Ltr>μ_sca</Ltr>
                 </dt>
                 <dd>
                   <Ltr mono className="text-ink">
@@ -152,7 +155,7 @@ export function ReadingsPanel({ setup, frames, computing, started, log, laser, c
                     <span className="ms-1 text-ink-muted">cm⁻¹</span>
                   </Ltr>
                 </dd>
-                <dt className="text-ink-muted">عدد الجسيمات N</dt>
+                <dt className="text-ink-muted">التركيز العددي للجسيمات N</dt>
                 <dd>
                   <Ltr mono className="text-ink">
                     {formatSci(sc.particlesPerCm3, 1)}
@@ -216,10 +219,6 @@ export function ReadingsPanel({ setup, frames, computing, started, log, laser, c
           )}
         </section>
 
-        <Badge tone="approx" className="self-start">
-          <span aria-hidden="true">≈</span>
-          {MODEL_LABELS_AR.empirical}
-        </Badge>
       </div>
     </FloatingPanel>
   );

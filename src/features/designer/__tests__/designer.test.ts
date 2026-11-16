@@ -24,7 +24,7 @@ describe('designer warnings', () => {
     const banners = run(d).banners;
     const b = banners.find((x) => x.key === 'ag-fast-addition');
     expect(b).toBeDefined();
-    expect(b!.tone).toBe('danger');
+    expect(b!.tone).toBe('warning');
     expect(b!.title).toContain('ترسّب المعدن');
     expect(b!.message).toContain('ارتفاع مفاجئ في pH يُرسّب المعدن');
     expect(b!.message).toContain('0.3 min');

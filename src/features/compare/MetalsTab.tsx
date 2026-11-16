@@ -1,8 +1,11 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import { downloadBlob, exportSvgAsPng, ScientificChart, type ChartSeries } from '../../components/chart';
-import { BidiText, ExportMenu, Formula, Ltr, NumUnit, ParamSlider } from '../../components/ui';
+import { ApproxBadge, BidiText, ExportMenu, Formula, Ltr, NumUnit, ParamSlider } from '../../components/ui';
 import { COMPARE_TEXT_AR, METALS_AT_SIZE } from '../../data/compare';
+import { EXPERIMENTS } from '../../data/experiments';
 import { METALS } from '../../data/metals';
+import { AG_MODEL } from '../../data/synthesis';
 import { cx } from '../../lib/cx';
 import { formatNumber, toDisplay } from '../../lib/units';
 import { metalsCsv } from './compareModel';
@@ -109,7 +112,10 @@ export function MetalsTab({ bar }: { bar: (actions: ReactNode) => ReactNode }) {
             <h2 className="text-base font-semibold">
               أطياف <Ltr mono>Mie</Ltr> عند <NumUnit value={formatNumber(d, 0)} unit="nm" />
             </h2>
-            {pending ? <span className="text-xs text-ink-muted">جارٍ الحساب…</span> : null}
+            <span className="flex items-center gap-2">
+              {pending ? <span className="text-xs text-ink-muted">جارٍ الحساب…</span> : null}
+              <ApproxBadge />
+            </span>
           </div>
           {error ? <p className="text-sm text-danger">تعذّر الحساب. حرّك المنزلق للمحاولة مرة أخرى.</p> : null}
           <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -153,6 +159,14 @@ export function MetalsTab({ bar }: { bar: (actions: ReactNode) => ReactNode }) {
             ariaLabel={`أطياف Mie المطبَّعة لجسيمات Ag و Au و Pt بقطر ${d} nm في الماء`}
             svgRef={svgRef}
           />
+          <p className="max-w-[65ch] text-xs leading-relaxed text-ink-muted">
+            الوسط هنا ماء للمعادن الثلاثة لمقارنة خواصها البصرية الذاتية. في تجربة الفضة تقع القمة عند{' '}
+            <NumUnit value={formatNumber(EXPERIMENTS['ag-nabh4'].expected.lambdaMax.value ?? 0, 0)} unit="nm" /> لأن غلاف MSA يرفع معامل
+            الانكسار المحلي (<Ltr mono>nLocal = {formatNumber(AG_MODEL.nLocal.value, 3)}</Ltr>، قيمة معايَرة).{' '}
+            <Link to="/references" className="text-ink underline underline-offset-4 hover:text-accent">
+              التفاصيل في المراجع
+            </Link>
+          </p>
         </section>
       </div>
       <MobileZones views={ZONES} value={zone} onChange={setZone} />

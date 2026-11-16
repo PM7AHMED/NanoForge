@@ -7,13 +7,20 @@ import { ReportPage } from '../features/report/ReportPage';
 import { TemPage } from '../features/tem/TemPage';
 import { UvVisPage } from '../features/uvvis/UvVisPage';
 import { AppShell } from './AppShell';
+import { RouteErrorPage } from './ErrorPage';
 import { NotFoundPage } from './NotFoundPage';
 export const router = createBrowserRouter(
   [
     {
       path: '/',
       element: <AppShell />,
+      // If the shell itself fails, the message replaces it.
+      errorElement: <RouteErrorPage />,
       children: [
+        {
+          // A page that fails shows a friendly message under the navigation, never a white screen.
+          errorElement: <RouteErrorPage />,
+          children: [
         { index: true, element: <HomePage /> },
         // Tool pages fill the viewport under the navigation (see AppShell and CLAUDE.md, UI layout rules).
         { path: 'designer', element: <DesignerPage />, handle: { tool: true } },
@@ -45,6 +52,8 @@ export const router = createBrowserRouter(
             ]
           : []),
         { path: '*', element: <NotFoundPage /> },
+          ],
+        },
       ],
     },
   ],
